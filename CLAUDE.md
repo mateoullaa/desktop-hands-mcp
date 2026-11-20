@@ -1,0 +1,65 @@
+# desktop-hands-mcp
+
+A local stdio MCP server that gives Claude Code eyes and hands on Windows 11 (UIA tree +
+screenshots + Win32 `SendInput`). Claude Code is the brain; there is no separate LLM loop.
+Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan: `docs/plan.md`.
+
+## Session start (in this order)
+
+1. `python init.py`. If it fails: **stop, don't continue, ask Mateo.**
+2. Read `memory.md` and apply its lessons.
+3. Where we left off: `git log --oneline -15` plus `docs/plan.md`. This is a lightweight harness
+   (no `PROGRESS.md`): a task is done when its `task N:` commit exists.
+
+## Roles (sequential, one agent)
+
+Planner → Builder → Reviewer, as defined in `roles/roles.md`. Reviewer runs at the end of every
+task. A failure means a fix loop plus a lesson appended to `memory.md`, and no advance.
+
+## Rules
+
+- **English everywhere:** conversation, code, comments, `.md` files, commits.
+- **The server never writes to stdout** (it breaks stdio MCP). Log to stderr or to a file.
+- **Unit tests never touch the real desktop.** Win32 calls are mocked. A live run (the server
+  acting on the real screen) happens only with Mateo present and after his OK.
+- **Never store screen content.** No window titles, page text or screenshots in `memory.md`,
+  commits or any repo file. Lessons are technical only.
+- **Specs are the source of truth.** Changing a safety rule in `docs/spec-safety.md` needs
+  Mateo's OK first.
+
+## Live runs (Mateo's rules)
+
+- Never run in auto mode or with `--dangerously-skip-permissions`. Does `ask` still prompt in auto
+  mode? **UNVERIFIED.** Task 11 in `docs/plan.md` tests it and records the answer here.
+- Never pick "don't ask again" on a `desktop-hands` prompt.
+- During a run, approve prompts **with the keyboard only**: any mouse movement trips STOPPED.
+- Close password managers and confidential windows before a run.
+- Kill hotkey: **Ctrl+Alt+Shift+K**. Only Mateo resets: he deletes `~/.desktop-hands/STOPPED`, or
+  runs `/mcp` reconnect for the step limit. Claude never resets either, by tool or by shell.
+- Demo: `/demo` (`.claude/commands/demo.md`).
+
+## Skills, agents, MCP: on demand only
+
+- MCP know-how: the global skill `anthropic-skills:mcp-builder`.
+- Local catalog (Claude-Plugins), resolved on the PC as
+  `<local path>`. On another machine, re-resolve in this
+  order, first hit wins, never guess: `$CLAUDE_PLUGINS_DIR`; the first ancestor holding
+  `<catalog dir>`; `<local path>`;
+  `<local path>`.
+- Install only a matched item, project-scoped (`.claude/skills/` or `.claude/agents/`), after OK.
+- Non-Markdown documents (PDF, DOCX, XLSX) are converted with MarkItDown through
+  `tools/convert_to_markdown.py` (create it the first time one appears), never read as raw bytes.
+
+## Maintenance
+
+- Edit this file in place (a targeted addition, not a rewrite) whenever a task adds a `roles/`
+  file, a standing tool, a top-level folder or a rule change. The Reviewer fails the task if the
+  reference is missing. Push detail into the referenced file to keep this one short.
+
+## Git and machines
+
+- No Stop hook: commit by hand, one `task N: ...` commit per task that passes the Reviewer.
+- At the end of every session: propose `git push origin main` (private remote) and run it only with
+  Mateo's OK.
+- Two machines (one Windows user each). Venv:
+  `%USERPROFILE%\.venvs\desktop-hands-mcp`, outside OneDrive, one per machine.

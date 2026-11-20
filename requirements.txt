@@ -1,0 +1,5 @@
+# Pinned by the Builder after the first install in the venv. The UIA library is added after the task 1 spike.
+mcp
+mss
+Pillow
+pytest

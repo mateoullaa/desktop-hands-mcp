@@ -1,0 +1,83 @@
+# Spec — safety
+
+The controls are: `ask` on action tools, the `launch_app` allowlist, the focus check, the step limit
+and the kill switches. The denylists are defense in depth, accepted as imperfect.
+
+## Guard order (every action call, before anything else)
+
+1. STOPPED is set? Refuse: `STOPPED, ask Mateo`.
+2. Settings check (below) finds a match? Refuse, naming the entry.
+3. Step limit is latched? Refuse.
+4. Count the step (steps 41 and later latch and refuse). Start or extend the run.
+5. NO-INPUT target? Refuse. Elevated target (or its integrity level can't be read)? Refuse.
+6. Focus `target_window` and verify it is the foreground window. If not: refuse, no input sent.
+7. Act, checking the kill hotkey state before each event and STOPPED between `type` chunks.
+
+Read-only tools apply only rule 1 and NO-CAPTURE.
+
+## Run window and step limit
+
+- A run starts with the first action call and ends 2 minutes after the last action call.
+- At most **40 action calls per run**. Reaching the limit latches "step limit reached" **in memory**
+  until the server restarts (`/mcp` reconnect). A latch never clears on idle, so a 2-minute `wait`
+  cannot bypass it. A run that ends normally resets the counter.
+
+## STOPPED (both kill switches latch it)
+
+- A flag file at `~/.desktop-hands/STOPPED`. It survives restarts and blocks every tool. Only
+  Mateo resets it, by deleting the file. Never a tool, never Claude.
+- **Hotkey:** `Ctrl+Alt+Shift+K`, registered with `RegisterHotKey` on a background thread with its
+  own message loop. If registration fails, the server refuses to start (fail closed).
+- **Takeover detection:** a thread polls `GetCursorPos` about every 50 ms, armed **only during a
+  run**. Each time it arms it takes a new baseline. After each of its own `SendInput` moves, the
+  server records the expected cursor position. Movement it didn't cause (beyond a few px of
+  tolerance) writes STOPPED. A `WH_MOUSE_LL` hook (`LLMHF_INJECTED`) is the fallback only if tests
+  show false positives.
+
+## Input integrity
+
+- All input goes through `SendInput` via `ctypes`, with each event tagged in `dwExtraInfo`.
+  No pyautogui.
+- `type` uses `KEYEVENTF_UNICODE`, sent in chunks of 20 characters, and checks STOPPED between
+  chunks.
+- **Focus routine:** restore the window if minimized → `SetForegroundWindow` (with a tagged
+  synthetic Alt tap or `AttachThreadInput` to beat the foreground lock) → verify with
+  `GetForegroundWindow`, retrying once.
+- **`key` allowlist** (anything else is refused, including every `win` combo, `alt+tab`,
+  `alt+f4`, `ctrl+shift+esc`, `f12`, `ctrl+shift+i/j/c`, `ctrl+alt+*` and `shift+f10`):
+  - single keys: `enter`, `tab`, `shift+tab`, `esc`, `backspace`, `delete`, `up`, `down`, `left`,
+    `right`, `home`, `end`, `pageup`, `pagedown`, `space`, `f5`
+  - `ctrl+`: `a c v x z y f l t w enter home end left right backspace`
+  - `alt+`: `left right`
+- `launch_app` allowlist: Edge and Notepad. It is the only way to open an app.
+- **Clipboard:** after the agent's own `ctrl+c`/`ctrl+x` in a run, record
+  `GetClipboardSequenceNumber`. `read_clipboard` returns text only (max 2,000 characters) and
+  refuses if nothing was recorded in this run or the number has changed since.
+
+## Denylists
+
+- **NO-CAPTURE** (password managers, confidential windows): `screenshot` refuses while one is
+  visible (not minimized) anywhere. The post-action image is omitted with a note. `list_windows`
+  redacts the title. `ui_tree` refuses. The action log saves no image either.
+- **NO-INPUT** (every action tool): terminals (PowerShell, pwsh, cmd, Windows Terminal, conhost),
+  the whole VS Code window, the Run dialog, Start and search, **the whole Explorer window** (v1;
+  detecting focus on the address bar has the same UIA problem as VS Code's terminal), Task Manager,
+  the desktop and the taskbar. Match by process and window class, never by localized title alone.
+- Terminals are NO-INPUT only: Claude Code runs in one and must stay visible.
+- **Confidential detection:** Explorer windows by real path (`Shell.Application` → `LocationURL`),
+  other windows by a title match on `private-folder`, plus extra patterns from
+  `~/.desktop-hands/config.toml` (not versioned, outside OneDrive).
+- **Residual risk (accepted, v1):** text typed into Edge's address bar can trigger protocol
+  handlers. Windows shows its own confirmation, and `ask` gates every `type`.
+
+## Settings check (fail closed)
+
+Scan `.claude/settings.json`, `.claude/settings.local.json` and `~/.claude/settings.json` for an
+`allow` entry that matches any action tool: an exact name, `mcp__desktop-hands`, or any glob such
+as `mcp__desktop-hands__*`. Run it at startup (a match means the server refuses to start) and
+before every action call (a match means the call refuses). Either way, name the matched entry.
+
+## Action log
+
+One JSON file plus one screenshot per action at `~/.desktop-hands/logs/<date>/`, outside the repo and
+OneDrive. NO-CAPTURE applies to the log as well. There is no automatic rotation in v1.

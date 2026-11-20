@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__desktop-hands__screenshot",
+      "mcp__desktop-hands__ui_tree",
+      "mcp__desktop-hands__list_windows",
+      "mcp__desktop-hands__wait"
+    ],
+    "ask": [
+      "mcp__desktop-hands__click",
+      "mcp__desktop-hands__click_element",
+      "mcp__desktop-hands__double_click",
+      "mcp__desktop-hands__right_click",
+      "mcp__desktop-hands__drag",
+      "mcp__desktop-hands__type",
+      "mcp__desktop-hands__key",
+      "mcp__desktop-hands__scroll",
+      "mcp__desktop-hands__focus",
+      "mcp__desktop-hands__launch_app",
+      "mcp__desktop-hands__read_clipboard"
+    ]
+  }
+}

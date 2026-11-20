@@ -1,0 +1,28 @@
+# Plan — v1
+
+Owned by the Planner. A task is done when its `task N: ...` commit exists (no `PROGRESS.md`).
+"Live" = acts on the real desktop: Mateo present, with his OK.
+
+| # | Task | Success criterion |
+|---|---|---|
+| 1 | **UIA spike.** Dump Edge's tree with `pywinauto` and with `uiautomation` (30 min budget) | Timing and node count for each, in the commit message; the winner recorded in `docs/spec-tools.md` and `requirements.txt`; the loser not installed |
+| 2 | **Venv + server skeleton + `.mcp.json`.** FastMCP stdio server, DPI awareness at startup, stderr-only logging, `list_windows` (no redaction yet) | `/mcp` shows `desktop-hands` connected on the PC; `list_windows` returns windows; `${USERPROFILE}` expansion works; requirements pinned |
+| 3 | **Core state (pure logic):** run window, step counter + latch, STOPPED flag file | Unit tests with a fake clock: a run ends after 2 min idle, the limit latches at 40, `wait` doesn't clear the latch, STOPPED blocks every tool and survives a restart |
+| 4 | **Guard pipeline + settings check**, in the order from `docs/spec-safety.md`, applied to every action tool | Unit tests: the guard order; a matching `allow` refuses at startup and per call, naming the entry; `init.py` reuses the same checker |
+| 5 | **Screenshots + coordinate mapping:** `screenshot`, ids, small/default/full sizes, primary-monitor-only, staleness | Unit tests: scaling at 100/125/150% DPI for each size; a stale id is refused; an off-primary window is refused |
+| 6 | **Denylists:** NO-CAPTURE and NO-INPUT detection, `config.toml` loader, redaction in `list_windows` | Unit tests on fake window lists: redaction, `screenshot` refusal, every NO-INPUT class/process, Explorer `LocationURL` match |
+| 7 | **Win32 input layer:** tagged `SendInput` (mouse, key, unicode), the focus routine, elevated-target refusal | Unit tests with mocked `user32`: struct packing, unicode events for "Córdoba", focus check refuses without input |
+| 8 | **Kill switches:** hotkey thread (fail closed), takeover polling armed only during a run | Unit tests: arming and re-baseline, own moves don't trip it, foreign moves do, a failed `RegisterHotKey` blocks startup. **Live (first live session):** `type` writes "Córdoba" in Notepad; the hotkey during a 200-char `type` stops it and the next call returns STOPPED |
+| 9 | **Action tools:** click family, drag, scroll, `type`, `key` (allowlist), `focus`, `launch_app`, `read_clipboard`, post-action small image, action log | Unit tests for the tool layer: the allowlist refuses `win`, `alt+tab` and others; the clipboard sequence rule; the log omits the image under NO-CAPTURE |
+| 10 | **`ui_tree` + `click_element`:** limits, ids, staleness, NO-CAPTURE refusal | Unit tests on a fake tree: truncation flag, an id invalidated after an action, a moved element refused |
+| 11 | **Permission verification** | **Live:** does `ask` still prompt in auto mode (record in `CLAUDE.md`); a mid-session "don't ask again" makes the next call refuse |
+| 12 | **E2E** | **Live:** `/demo` passes 3 of 3 runs within 40 steps; `.mcp.json` expansion verified on the notebook |
+
+## Planner self-audit — 2026-11-20
+
+- **Scope: PASS.** Cut from v1: multi-monitor support, detecting VS Code's integrated terminal
+  (the whole window is NO-INPUT), the `WH_MOUSE_LL` hook (fallback only), and log rotation.
+- **Coverage: PASS.** Success criteria → tasks: E2E 12; "Córdoba" 7; kill during `type` 8;
+  unit tests 3–10 (scaling 5, STOPPED/takeover 3+8, latch 3, denylists 6+10, focus check 7).  Both open brief items map to a task: the auto-mode check to 11, user-scope settings to 4.
+- **Sequencing: PASS.** Pure logic (3–4) comes before Win32 (5–8). Guards (4) come before any
+  action tool (9). No live check runs before the kill switches (8) exist.
