@@ -11,6 +11,15 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
 3. Where we left off: `git log --oneline -15` plus `docs/plan.md`. This is a lightweight harness
    (no `PROGRESS.md`): a task is done when its `task N:` commit exists.
 
+## Layout
+
+- `desktop_hands/`: the server package. `winapi.py` is the only module that calls Win32; the rest
+  takes an `api` object. Entry point `python -m desktop_hands`.
+- `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's
+  Python.
+- `.mcp.json`: launches the venv's Python with `-m desktop_hands`, so start Claude Code from the
+  project root. SDK: `mcp` 2.x, where FastMCP is `MCPServer` (`mcp.server.mcpserver`).
+
 ## Roles (sequential, one agent)
 
 Planner → Builder → Reviewer, as defined in `roles/roles.md`. Reviewer runs at the end of every

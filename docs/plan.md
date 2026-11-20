@@ -6,7 +6,7 @@ Owned by the Planner. A task is done when its `task N: ...` commit exists (no `P
 | # | Task | Success criterion |
 |---|---|---|
 | 1 | **UIA spike.** Dump Edge's tree with `pywinauto` and with `uiautomation` (30 min budget) | Timing and node count for each, in the commit message; the winner recorded in `docs/spec-tools.md` and `requirements.txt`; the loser not installed |
-| 2 | **Venv + server skeleton + `.mcp.json`.** FastMCP stdio server, DPI awareness at startup, stderr-only logging, `list_windows` (no redaction yet) | `/mcp` shows `desktop-hands` connected on the PC; `list_windows` returns windows; `${USERPROFILE}` expansion works; requirements pinned |
+| 2 | **Venv + server skeleton + `.mcp.json`.** `MCPServer` stdio server (mcp 2.x's FastMCP), DPI awareness at startup, stderr-only logging, `list_windows` (no redaction yet) | `/mcp` shows `desktop-hands` connected on the PC; `list_windows` returns windows; `${USERPROFILE}` expansion works; requirements pinned |
 | 3 | **Core state (pure logic):** run window, step counter + latch, STOPPED flag file | Unit tests with a fake clock: a run ends after 2 min idle, the limit latches at 40, `wait` doesn't clear the latch, STOPPED blocks every tool and survives a restart |
 | 4 | **Guard pipeline + settings check**, in the order from `docs/spec-safety.md`, applied to every action tool | Unit tests: the guard order; a matching `allow` refuses at startup and per call, naming the entry; `init.py` reuses the same checker |
 | 5 | **Screenshots + coordinate mapping:** `screenshot`, ids, small/default/full sizes, primary-monitor-only, staleness | Unit tests: scaling at 100/125/150% DPI for each size; a stale id is refused; an off-primary window is refused |

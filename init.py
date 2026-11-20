@@ -15,8 +15,10 @@ ACTION_TOOLS = [
 REQUIRED = [
     "CLAUDE.md", "memory.md", "init.py", "roles/roles.md", "docs/plan.md",
     "docs/spec-tools.md", "docs/spec-safety.md", ".claude/settings.json",
-    ".claude/commands/demo.md", "requirements.txt", ".gitignore",
+    ".claude/commands/demo.md", "requirements.txt", ".gitignore", ".mcp.json",
+    "desktop_hands/server.py",
 ]
+VENV_PYTHON = Path.home() / ".venvs" / "desktop-hands-mcp" / "Scripts" / "python.exe"
 SETTINGS_FILES = [
     ROOT / ".claude" / "settings.json",
     ROOT / ".claude" / "settings.local.json",
@@ -61,9 +63,12 @@ def main() -> int:
 
     tests = ROOT / "tests"
     if tests.is_dir() and any(tests.rglob("test_*.py")):
-        result = subprocess.run([sys.executable, "-m", "pytest", "-q", str(tests)], cwd=ROOT)
-        if result.returncode != 0:
-            errors.append(f"pytest failed (exit {result.returncode})")
+        if not VENV_PYTHON.is_file():
+            errors.append(f"venv missing: {VENV_PYTHON} (create it and pip install -r requirements.txt)")
+        else:
+            result = subprocess.run([str(VENV_PYTHON), "-m", "pytest", "-q", str(tests)], cwd=ROOT)
+            if result.returncode != 0:
+                errors.append(f"pytest failed (exit {result.returncode})")
 
     if errors:
         for err in errors:

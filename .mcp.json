@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "desktop-hands": {
+      "type": "stdio",
+      "command": "${USERPROFILE}/.venvs/desktop-hands-mcp/Scripts/python.exe",
+      "args": ["-m", "desktop_hands"]
+    }
+  }
+}

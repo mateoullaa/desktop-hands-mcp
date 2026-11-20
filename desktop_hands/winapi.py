@@ -1,0 +1,164 @@
+"""Thin ctypes bindings to Win32. The only module that calls the real OS.
+
+Everything above this layer takes an `api` object, so unit tests pass a fake and never touch the
+real desktop.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import ctypes.wintypes as wt
+import os
+from dataclasses import dataclass
+
+# (DPI_AWARENESS_CONTEXT)-4
+DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = -4
+GWL_EXSTYLE = -20
+WS_EX_TOOLWINDOW = 0x00000080
+DWMWA_CLOAKED = 14
+PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+
+class DpiAwarenessError(RuntimeError):
+    pass
+
+
+def set_dpi_awareness(user32) -> None:
+    """Declare per-monitor-v2 DPI awareness. Raises if the process does not end up in that mode.
+
+    Must run before any screen or coordinate call. Fails closed: with the wrong mode, every
+    coordinate the server maps would be off.
+    """
+    pmv2 = ctypes.c_void_p(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
+    if user32.SetProcessDpiAwarenessContext(pmv2):
+        return
+    # Already set (e.g. by a manifest) returns FALSE: accept it only if it is the mode we want.
+    current = user32.GetThreadDpiAwarenessContext()
+    if user32.AreDpiAwarenessContextsEqual(current, pmv2):
+        return
+    raise DpiAwarenessError("could not set per-monitor-v2 DPI awareness")
+
+
+def load_user32():
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+    user32.SetProcessDpiAwarenessContext.restype = wt.BOOL
+    user32.GetThreadDpiAwarenessContext.argtypes = []
+    user32.GetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+    user32.AreDpiAwarenessContextsEqual.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+    user32.AreDpiAwarenessContextsEqual.restype = wt.BOOL
+    user32.EnumWindows.argtypes = [_ENUM_PROC, wt.LPARAM]
+    user32.EnumWindows.restype = wt.BOOL
+    user32.IsWindowVisible.argtypes = [wt.HWND]
+    user32.IsWindowVisible.restype = wt.BOOL
+    user32.IsIconic.argtypes = [wt.HWND]
+    user32.IsIconic.restype = wt.BOOL
+    user32.GetWindowTextLengthW.argtypes = [wt.HWND]
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowTextW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.restype = ctypes.c_int
+    user32.GetClassNameW.argtypes = [wt.HWND, wt.LPWSTR, ctypes.c_int]
+    user32.GetClassNameW.restype = ctypes.c_int
+    user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wt.DWORD
+    user32.GetWindowRect.argtypes = [wt.HWND, ctypes.POINTER(wt.RECT)]
+    user32.GetWindowRect.restype = wt.BOOL
+    user32.GetWindowLongPtrW.argtypes = [wt.HWND, ctypes.c_int]
+    user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    user32.GetForegroundWindow.argtypes = []
+    user32.GetForegroundWindow.restype = wt.HWND
+    return user32
+
+
+_ENUM_PROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+
+@dataclass(frozen=True)
+class Rect:
+    left: int
+    top: int
+    right: int
+    bottom: int
+
+
+class Win32:
+    """Real read-only window queries. Same method names as the fakes in tests/."""
+
+    def __init__(self) -> None:
+        self.user32 = load_user32()
+        self.kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self.kernel32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+        self.kernel32.OpenProcess.restype = wt.HANDLE
+        self.kernel32.QueryFullProcessImageNameW.argtypes = [
+            wt.HANDLE, wt.DWORD, wt.LPWSTR, ctypes.POINTER(wt.DWORD)]
+        self.kernel32.QueryFullProcessImageNameW.restype = wt.BOOL
+        self.kernel32.CloseHandle.argtypes = [wt.HANDLE]
+        self.kernel32.CloseHandle.restype = wt.BOOL
+        self.dwmapi = ctypes.WinDLL("dwmapi")
+        self.dwmapi.DwmGetWindowAttribute.argtypes = [
+            wt.HWND, wt.DWORD, ctypes.c_void_p, wt.DWORD]
+        self.dwmapi.DwmGetWindowAttribute.restype = ctypes.c_long
+
+    def top_level_windows(self) -> list[int]:
+        found: list[int] = []
+
+        def cb(hwnd, _lparam):
+            found.append(hwnd)
+            return True
+
+        self.user32.EnumWindows(_ENUM_PROC(cb), 0)
+        return found
+
+    def is_visible(self, hwnd: int) -> bool:
+        return bool(self.user32.IsWindowVisible(hwnd))
+
+    def is_cloaked(self, hwnd: int) -> bool:
+        value = ctypes.c_int(0)
+        hr = self.dwmapi.DwmGetWindowAttribute(
+            hwnd, DWMWA_CLOAKED, ctypes.byref(value), ctypes.sizeof(value))
+        return hr == 0 and value.value != 0
+
+    def is_tool_window(self, hwnd: int) -> bool:
+        return bool(self.user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOOLWINDOW)
+
+    def is_minimized(self, hwnd: int) -> bool:
+        return bool(self.user32.IsIconic(hwnd))
+
+    def title(self, hwnd: int) -> str:
+        n = self.user32.GetWindowTextLengthW(hwnd)
+        if n <= 0:
+            return ""
+        buf = ctypes.create_unicode_buffer(n + 1)
+        self.user32.GetWindowTextW(hwnd, buf, n + 1)
+        return buf.value
+
+    def class_name(self, hwnd: int) -> str:
+        buf = ctypes.create_unicode_buffer(256)
+        self.user32.GetClassNameW(hwnd, buf, 256)
+        return buf.value
+
+    def pid(self, hwnd: int) -> int:
+        pid = wt.DWORD(0)
+        self.user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return pid.value
+
+    def process_name(self, pid: int) -> str | None:
+        handle = self.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return None
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = wt.DWORD(len(buf))
+            if not self.kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)):
+                return None
+            return os.path.basename(buf.value)
+        finally:
+            self.kernel32.CloseHandle(handle)
+
+    def rect(self, hwnd: int) -> Rect:
+        r = wt.RECT()
+        self.user32.GetWindowRect(hwnd, ctypes.byref(r))
+        return Rect(r.left, r.top, r.right, r.bottom)
+
+    def foreground(self) -> int | None:
+        return self.user32.GetForegroundWindow()

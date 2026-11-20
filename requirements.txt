@@ -1,6 +1,7 @@
-# Pinned by the Builder after the first install in the venv. UIA library chosen by the task 1 spike.
-mcp
-mss
-Pillow
-pytest
+# Top-level dependencies, pinned (task 2, Python 3.14). Install into the venv:
+#   %USERPROFILE%\.venvs\desktop-hands-mcp\Scripts\python.exe -m pip install -r requirements.txt
+mcp==2.3.0
+mss==10.2.0
+pillow==13.0.0
+pytest==9.2.0
 uiautomation==2.0.29
