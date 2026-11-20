@@ -1,5 +1,6 @@
-# Pinned by the Builder after the first install in the venv. The UIA library is added after the task 1 spike.
+# Pinned by the Builder after the first install in the venv. UIA library chosen by the task 1 spike.
 mcp
 mss
 Pillow
 pytest
+uiautomation==2.0.29

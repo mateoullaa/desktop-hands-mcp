@@ -71,5 +71,21 @@ step limit is the ceiling. The default perception order is `ui_tree` first, then
 
 ## UIA library
 
-Chosen by the task 1 spike: `pywinauto` vs `uiautomation`. Keep the faster one on Edge and drop
-the other one. **Result: pending.**
+Chosen by the task 1 spike (2026-11-20, Edge on a neutral page, depth 8, median of 5 runs):
+**`uiautomation`**. `pywinauto` is not installed.
+
+| Variant | Nodes | Named + on-screen | Median | Per node |
+|---|---|---|---|---|
+| `uiautomation`, Raw view (its default) | 157 | 77 | 176 ms | 1.12 ms |
+| `pywinauto`, Raw view (`iter_children`) | 157 | 77 | 191 ms | 1.22 ms |
+| `uiautomation`, Control view | 58 | 35 | 83 ms | 1.43 ms |
+| `pywinauto`, Control view (`children()`) | 58 | 35 | 71 ms | 1.23 ms |
+
+- Walk speed is a tie within noise: COM round-trips dominate, not the wrapper. The tie-breakers
+  were import time (167 ms vs 375 ms, each in a fresh process) and dependencies (`comtypes` only,
+  vs `comtypes` + `pywin32` + `six`).
+- **`ui_tree` walks the Raw view.** On Edge it surfaced 2.2× the named on-screen nodes of the
+  Control view (77 vs 35), and web content is where the tree is thinnest. The named-or-interactive
+  filter above trims the extra nodes.
+- Not tried in v1: a UIA `CacheRequest` that fetches a whole subtree in one cross-process call. It
+  is the lever if `ui_tree` is ever too slow on heavy pages.
