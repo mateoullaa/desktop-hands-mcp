@@ -17,6 +17,8 @@ GWL_EXSTYLE = -20
 WS_EX_TOOLWINDOW = 0x00000080
 DWMWA_CLOAKED = 14
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+SM_CXSCREEN = 0
+SM_CYSCREEN = 1
 
 
 class DpiAwarenessError(RuntimeError):
@@ -67,6 +69,8 @@ def load_user32():
     user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
     user32.GetForegroundWindow.argtypes = []
     user32.GetForegroundWindow.restype = wt.HWND
+    user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+    user32.GetSystemMetrics.restype = ctypes.c_int
     return user32
 
 
@@ -162,3 +166,20 @@ class Win32:
 
     def foreground(self) -> int | None:
         return self.user32.GetForegroundWindow()
+
+    def primary_monitor(self) -> Rect:
+        """The primary monitor in physical pixels (its origin is always 0,0 on Windows)."""
+        w = self.user32.GetSystemMetrics(SM_CXSCREEN)
+        h = self.user32.GetSystemMetrics(SM_CYSCREEN)
+        if w <= 0 or h <= 0:
+            raise RuntimeError("could not read the primary monitor size")
+        return Rect(0, 0, w, h)
+
+    def capture(self, region: Rect) -> bytes:
+        """Raw RGB bytes of `region`, held in memory only (callers never write them to disk)."""
+        import mss
+
+        box = {"left": region.left, "top": region.top,
+               "width": region.right - region.left, "height": region.bottom - region.top}
+        with mss.mss() as sct:
+            return sct.grab(box).rgb

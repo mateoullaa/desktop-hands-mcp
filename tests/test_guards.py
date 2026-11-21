@@ -8,20 +8,29 @@ from desktop_hands.state import REFUSE_LIMIT, REFUSE_STOPPED, RunState, StopFlag
 from tests.test_state import FakeClock
 
 
+def make_guards(tmp_path, **overrides) -> Guards:
+    """Guards where every check passes unless overridden."""
+    checks = dict(settings=lambda: None, target_check=lambda w: None, focus=lambda w: None,
+                  no_capture=lambda: None, before_act=lambda: None)
+    checks.update(overrides)
+    return Guards(StopFlag(tmp_path / "STOPPED"), RunState(FakeClock()), **checks)
+
+
 class Rig:
-    """Guards wired to recording fakes. Each `fail_*` makes that rule refuse."""
+    """Guards wired to recording fakes. Each name in `fail` makes that rule refuse."""
 
     def __init__(self, tmp_path, fail=()):
         self.calls: list[str] = []
         self.fail = set(fail)
-        self.stop = StopFlag(tmp_path / "STOPPED")
+        self.guards = make_guards(
+            tmp_path, settings=self._settings, target_check=self._target, focus=self._focus,
+            no_capture=self._no_capture, before_act=lambda: self.calls.append("before_act"))
+        self.stop, self.run = self.guards.stop, self.guards.run
         if "stopped" in self.fail:
             self.stop.set("test")
-        self.run = RunState(FakeClock())
         if "latched" in self.fail:
             for _ in range(self.run.limit):
                 self.run.count_step()
-        self.guards = Guards(self.stop, self.run, self._settings, self._target, self._focus)
 
     def _settings(self):
         self.calls.append("settings")
@@ -35,6 +44,10 @@ class Rig:
         self.calls.append(f"focus:{w}")
         return "focus check failed: not foreground" if "focus" in self.fail else None
 
+    def _no_capture(self):
+        self.calls.append("no_capture")
+        return "NO-CAPTURE: confidential window visible" if "no_capture" in self.fail else None
+
     def act(self):
         self.calls.append("act")
         return {"note": "done"}
@@ -46,7 +59,7 @@ class Rig:
 def test_all_pass_acts_once_and_reports_the_step(tmp_path):
     rig = Rig(tmp_path)
     assert rig.action() == {"ok": True, "step": 1, "steps_left": 39, "note": "done"}
-    assert rig.calls == ["settings", "target:7", "focus:7", "act"]
+    assert rig.calls == ["settings", "target:7", "focus:7", "before_act", "act"]
 
 
 # (failing rules, expected refusal, calls made, steps counted)
@@ -66,7 +79,7 @@ def test_guard_order(tmp_path, fail, refusal, calls, steps):
     with pytest.raises(Refused) as exc:
         rig.action()
     assert str(exc.value) == refusal
-    assert rig.calls == calls  # nothing after the first failing rule ran, and never act()
+    assert rig.calls == calls  # nothing after the first failing rule ran: no before_act, no act
     if steps is not None:
         assert rig.run.steps == steps  # rule 4 counts before rules 5-6 refuse
     else:
@@ -74,19 +87,28 @@ def test_guard_order(tmp_path, fail, refusal, calls, steps):
 
 
 def test_read_only_applies_only_rule_1(tmp_path):
-    rig = Rig(tmp_path, {"settings", "latched", "target", "focus"})
-    rig.guards.read_only()  # passes: settings, latch and targets are action-only
+    rig = Rig(tmp_path, {"settings", "latched", "target", "focus", "no_capture"})
+    rig.guards.read_only()  # passes: the rest is action-only, NO-CAPTURE only for captures
     assert rig.calls == []
     rig.stop.set("test")
     with pytest.raises(Refused, match=REFUSE_STOPPED):
         rig.guards.read_only()
 
 
+def test_capturing_read_only_applies_no_capture(tmp_path):
+    rig = Rig(tmp_path, {"no_capture"})
+    with pytest.raises(Refused, match="NO-CAPTURE"):
+        rig.guards.read_only(captures=True)
+    rig.stop.set("test")
+    rig.calls.clear()
+    with pytest.raises(Refused, match=REFUSE_STOPPED):
+        rig.guards.read_only(captures=True)
+    assert rig.calls == []  # STOPPED wins before NO-CAPTURE is even checked
+
+
 def test_allow_entry_added_mid_session_refuses_the_next_call(tmp_path):
     local = tmp_path / ".claude" / "settings.local.json"
-    files = [local]
-    guards = Guards(StopFlag(tmp_path / "STOPPED"), RunState(FakeClock()),
-                    lambda: settings_check.refusal(files), lambda w: None, lambda w: None)
+    guards = make_guards(tmp_path, settings=lambda: settings_check.refusal([local]))
     assert guards.action(1, lambda: {})["step"] == 1
     local.parent.mkdir(parents=True)
     local.write_text(json.dumps({"permissions": {"allow": ["mcp__desktop-hands__key"]}}))
@@ -96,7 +118,11 @@ def test_allow_entry_added_mid_session_refuses_the_next_call(tmp_path):
 
 
 def test_not_built_yet_refuses(tmp_path):
-    guards = Guards(StopFlag(tmp_path / "STOPPED"), RunState(FakeClock()), lambda: None,
-                    not_built_yet("rule 5"), not_built_yet("rule 6"))
+    guards = make_guards(tmp_path, target_check=not_built_yet("rule 5"))
     with pytest.raises(Refused, match="rule 5: not implemented yet"):
         guards.action(1, lambda: {})
+
+
+def test_every_check_is_required(tmp_path):
+    with pytest.raises(TypeError):
+        Guards(StopFlag(tmp_path / "STOPPED"), RunState(), settings=lambda: None)

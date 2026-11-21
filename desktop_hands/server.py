@@ -5,14 +5,17 @@ stdout belongs to the MCP protocol: nothing in this package may print. Logs go t
 
 from __future__ import annotations
 
+import json
 import logging
 import sys
 
 import anyio
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Image, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import TextContent
 
-from desktop_hands import settings_check, windows
+from desktop_hands import capture, settings_check, windows
+from desktop_hands.capture import ScreenshotStore
 from desktop_hands.guards import Guards, Refused, not_built_yet
 from desktop_hands.state import RunState, StopFlag
 
@@ -21,14 +24,25 @@ log = logging.getLogger("desktop_hands")
 WAIT_MAX_SECONDS = 10.0
 
 
-def build_server(api, guards: Guards, sleep=anyio.sleep) -> MCPServer:
+def build_server(api, guards: Guards, shots: ScreenshotStore, sleep=anyio.sleep) -> MCPServer:
     server = MCPServer(name="desktop-hands", log_level="WARNING")
 
-    def read_only_guard() -> None:
+    def read_only_guard(captures: bool = False) -> None:
         try:
-            guards.read_only()
+            guards.read_only(captures)
         except Refused as exc:
             raise ToolError(str(exc)) from None
+
+    @server.tool(description=(
+        "Screenshot of the primary monitor. Default: long edge 1280 px; full=True: native size "
+        "(costs more tokens). Returns screenshot_id, width, height, and the image. Pass the "
+        "screenshot_id with any x/y you take from this image; it goes stale after any action. "
+        "Read-only."))
+    def screenshot(full: bool = False) -> list[TextContent | Image]:
+        read_only_guard(captures=True)
+        shot, png = capture.take(api, shots, "full" if full else "default")
+        meta = {"screenshot_id": shot.id, "width": shot.img_w, "height": shot.img_h}
+        return [TextContent(type="text", text=json.dumps(meta)), Image(data=png, format="png")]
 
     @server.tool(description=(
         "List visible top-level windows: id (use it as target_window), title, process, pid, "
@@ -72,11 +86,15 @@ def main() -> None:
 
     # Before any screen or coordinate call. Fails closed.
     winapi.set_dpi_awareness(winapi.load_user32())
+    shots = ScreenshotStore()
     guards = Guards(
-        StopFlag(), RunState(), settings_check.refusal,
+        StopFlag(), RunState(),
+        settings=settings_check.refusal,
         target_check=not_built_yet("NO-INPUT/elevation check (task 6-7)"),
         focus=not_built_yet("focus check (task 7)"),
+        no_capture=not_built_yet("NO-CAPTURE check (task 6)"),
+        before_act=shots.invalidate,
     )
-    server = build_server(winapi.Win32(), guards)
+    server = build_server(winapi.Win32(), guards, shots)
     log.info("desktop-hands starting (stdio)")
     server.run("stdio")

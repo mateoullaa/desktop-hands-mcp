@@ -18,20 +18,24 @@ class Refused(Exception):
 
 
 class Guards:
-    def __init__(self, stop: StopFlag, run: RunState, settings: Callable[[], str | None],
-                 target_check: Check, focus: Check) -> None:
-        # target_check (rule 5) and focus (rule 6) have no defaults on purpose: wiring an action
-        # tool without them must not be possible.
+    def __init__(self, stop: StopFlag, run: RunState, *, settings: Check, target_check: Check,
+                 focus: Check, no_capture: Check, before_act: Callable[[], None]) -> None:
+        # No defaults on purpose: wiring a tool without one of these checks must not be possible.
+        # before_act runs right before every act (it makes older screenshot ids stale).
         self.stop = stop
         self.run = run
         self.settings = settings
         self.target_check = target_check
         self.focus = focus
+        self.no_capture = no_capture
+        self.before_act = before_act
 
-    def read_only(self) -> None:
-        """Rule 1 for read-only tools (NO-CAPTURE is added in task 6)."""
+    def read_only(self, captures: bool = False) -> None:
+        """Rule 1, plus the NO-CAPTURE refusal for tools that return screen pixels."""
         if self.stop.is_set():
             raise Refused(REFUSE_STOPPED)
+        if captures:
+            _refuse_if(self.no_capture())
 
     def action(self, target_window, act: Callable[[], dict]) -> dict:
         """Rules 1-6 in spec order, then `act()` (rule 7). The first failing rule refuses."""
@@ -44,6 +48,7 @@ class Guards:
         step, steps_left = counted
         _refuse_if(self.target_check(target_window))             # 5
         _refuse_if(self.focus(target_window))                    # 6
+        self.before_act()
         result = act()                                           # 7
         return {"ok": True, "step": step, "steps_left": steps_left, **result}
 

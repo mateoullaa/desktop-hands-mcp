@@ -18,7 +18,8 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
   state (STOPPED flag, run window, step latch), with an injected clock. `guards.py` is the guard
   pipeline every tool goes through, in spec order. `settings_check.py` (stdlib only) is the one
   `allow`-entry checker: the server runs it at startup and per action call, and `init.py`
-  imports it.
+  imports it. `capture.py` handles screenshots (primary monitor, in memory only), ids, staleness
+  and the screenshot-pixel → physical-pixel mapping.
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's
   Python.
 - `.mcp.json`: launches the venv's Python with `-m desktop_hands`, so start Claude Code from the

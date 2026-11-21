@@ -22,10 +22,24 @@ class FakeWindow:
 
 
 class FakeWin32:
-    def __init__(self, windows: list[FakeWindow], foreground: int | None = None) -> None:
+    """`primary`: the primary monitor in physical pixels. `capture` returns a synthetic gradient,
+    never real screen content."""
+
+    def __init__(self, windows: list[FakeWindow], foreground: int | None = None,
+                 primary: Rect = Rect(0, 0, 1920, 1080)) -> None:
         self._w = {w.hwnd: w for w in windows}
         self._order = [w.hwnd for w in windows]
         self._fg = foreground
+        self.primary = primary
+        self.captures: list[Rect] = []
+
+    def primary_monitor(self): return self.primary
+
+    def capture(self, region: Rect) -> bytes:
+        self.captures.append(region)
+        w, h = region.right - region.left, region.bottom - region.top
+        row = bytes(v for x in range(w) for v in (x % 256, 0, 0))
+        return row * h
 
     def top_level_windows(self): return list(self._order)
     def is_visible(self, h): return self._w[h].visible

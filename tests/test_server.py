@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 import re
 from pathlib import Path
@@ -5,14 +7,16 @@ from pathlib import Path
 import anyio
 import pytest
 from mcp.client.client import Client
+from PIL import Image as PILImage
 
+from desktop_hands.capture import ScreenshotStore
 from desktop_hands.guards import Guards, not_built_yet
 from desktop_hands.server import build_server
 from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
 from tests.fakes import FakeWin32, FakeWindow
 
 PKG = Path(__file__).resolve().parent.parent / "desktop_hands"
-READ_ONLY_CALLS = [("list_windows", {}), ("wait", {"seconds": 1})]
+READ_ONLY_CALLS = [("list_windows", {}), ("wait", {"seconds": 1}), ("screenshot", {})]
 
 
 class FakeSleep:
@@ -23,12 +27,14 @@ class FakeSleep:
         self.calls.append(seconds)
 
 
-def _server(tmp_path, sleep=None):
+def _server(tmp_path, sleep=None, no_capture=lambda: None):
     api = FakeWin32([FakeWindow(42, title="w")], foreground=42)
     stop = StopFlag(tmp_path / "STOPPED")
+    shots = ScreenshotStore()
     refuse = not_built_yet("test")
-    guards = Guards(stop, RunState(), refuse, refuse, refuse)
-    return build_server(api, guards, sleep=sleep or FakeSleep()), stop
+    guards = Guards(stop, RunState(), settings=refuse, target_check=refuse, focus=refuse,
+                    no_capture=no_capture, before_act=shots.invalidate)
+    return build_server(api, guards, shots, sleep=sleep or FakeSleep()), stop
 
 
 def _call(server, tool, args=None):
@@ -47,7 +53,24 @@ def _data(result):
 
 def test_tool_surface(tmp_path):
     names, _ = _call(_server(tmp_path)[0], "list_windows")
-    assert sorted(names) == ["list_windows", "wait"]
+    assert sorted(names) == ["list_windows", "screenshot", "wait"]
+
+
+@pytest.mark.parametrize("full,size", [(False, (1280, 720)), (True, (1920, 1080))])
+def test_screenshot_over_mcp(tmp_path, full, size):
+    _, result = _call(_server(tmp_path)[0], "screenshot", {"full": full})
+    assert not result.is_error
+    meta, image = result.content
+    assert json.loads(meta.text) == {"screenshot_id": "s1", "width": size[0], "height": size[1]}
+    assert image.type == "image" and image.mime_type == "image/png"
+    assert PILImage.open(io.BytesIO(base64.b64decode(image.data))).size == size
+
+
+def test_screenshot_refused_under_no_capture(tmp_path):
+    server, _ = _server(tmp_path, no_capture=lambda: "NO-CAPTURE: confidential window visible")
+    _, result = _call(server, "screenshot")
+    assert result.is_error and result.content[0].text.endswith("NO-CAPTURE: confidential window visible")
+    assert len(result.content) == 1  # no image leaks out with the refusal
 
 
 def test_list_windows_tool_over_mcp(tmp_path):
