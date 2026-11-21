@@ -6,8 +6,9 @@ import anyio
 import pytest
 from mcp.client.client import Client
 
+from desktop_hands.guards import Guards, not_built_yet
 from desktop_hands.server import build_server
-from desktop_hands.state import REFUSE_STOPPED, StopFlag
+from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
 from tests.fakes import FakeWin32, FakeWindow
 
 PKG = Path(__file__).resolve().parent.parent / "desktop_hands"
@@ -25,7 +26,9 @@ class FakeSleep:
 def _server(tmp_path, sleep=None):
     api = FakeWin32([FakeWindow(42, title="w")], foreground=42)
     stop = StopFlag(tmp_path / "STOPPED")
-    return build_server(api, stop, sleep=sleep or FakeSleep()), stop
+    refuse = not_built_yet("test")
+    guards = Guards(stop, RunState(), refuse, refuse, refuse)
+    return build_server(api, guards, sleep=sleep or FakeSleep()), stop
 
 
 def _call(server, tool, args=None):

@@ -1,44 +1,20 @@
 """Pre-flight check. Run `python init.py` before any change. Non-zero exit = stop and ask Mateo."""
 
-import fnmatch
-import json
 import subprocess
 import sys
 from pathlib import Path
 
+# The same checker the server runs at startup and before every action call (stdlib only).
+from desktop_hands import settings_check
+
 ROOT = Path(__file__).resolve().parent
-SERVER = "mcp__desktop-hands"
-ACTION_TOOLS = [
-    "click", "click_element", "double_click", "right_click", "drag", "type",
-    "key", "scroll", "focus", "launch_app", "read_clipboard",
-]
 REQUIRED = [
     "CLAUDE.md", "memory.md", "init.py", "roles/roles.md", "docs/plan.md",
     "docs/spec-tools.md", "docs/spec-safety.md", ".claude/settings.json",
     ".claude/commands/demo.md", "requirements.txt", ".gitignore", ".mcp.json",
-    "desktop_hands/server.py",
+    "desktop_hands/server.py", "desktop_hands/settings_check.py",
 ]
 VENV_PYTHON = Path.home() / ".venvs" / "desktop-hands-mcp" / "Scripts" / "python.exe"
-SETTINGS_FILES = [
-    ROOT / ".claude" / "settings.json",
-    ROOT / ".claude" / "settings.local.json",
-    Path.home() / ".claude" / "settings.json",
-]
-
-
-def load_permissions(path: Path) -> dict:
-    try:
-        return json.loads(path.read_text(encoding="utf-8")).get("permissions", {}) or {}
-    except FileNotFoundError:
-        return {}
-    except (json.JSONDecodeError, AttributeError) as exc:
-        raise SystemExit(f"FAIL  {path}: unreadable settings ({exc}) — fail closed")
-
-
-def allow_matches(entry: str) -> bool:
-    if entry == SERVER:
-        return True
-    return any(fnmatch.fnmatchcase(f"{SERVER}__{tool}", entry) for tool in ACTION_TOOLS)
 
 
 def main() -> int:
@@ -51,13 +27,14 @@ def main() -> int:
     if claude_md.is_file() and not claude_md.read_text(encoding="utf-8").strip():
         errors.append("CLAUDE.md is empty")
 
-    for path in SETTINGS_FILES:
-        for entry in load_permissions(path).get("allow", []):
-            if allow_matches(entry):
-                errors.append(f"allow entry '{entry}' in {path} matches a desktop-hands action tool")
+    errors += settings_check.findings(settings_check.settings_files(ROOT))
 
-    ask = set(load_permissions(ROOT / ".claude" / "settings.json").get("ask", []))
-    missing_ask = [t for t in ACTION_TOOLS if f"{SERVER}__{t}" not in ask]
+    try:
+        ask = set(settings_check.load_permissions(ROOT / ".claude" / "settings.json").get("ask", []))
+    except settings_check.UnreadableSettings:
+        ask = set()  # already reported by findings()
+    missing_ask = [t for t in settings_check.ACTION_TOOLS
+                   if f"{settings_check.SERVER}__{t}" not in ask]
     if missing_ask:
         errors.append(f"project settings.json lacks 'ask' for: {', '.join(missing_ask)}")
 
