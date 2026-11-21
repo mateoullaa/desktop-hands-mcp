@@ -11,7 +11,7 @@ from desktop_hands.winapi import Rect
 class FakeWindow:
     hwnd: int
     title: str = "window"
-    pid: int = 100
+    pid: int | None = None  # default: unique per window (hwnd + 10000)
     process: str | None = "app.exe"
     class_name: str = "AppClass"
     rect: Rect = field(default_factory=lambda: Rect(0, 0, 800, 600))
@@ -20,18 +20,29 @@ class FakeWindow:
     tool: bool = False
     minimized: bool = False
 
+    def __post_init__(self) -> None:
+        if self.pid is None:
+            self.pid = self.hwnd + 10000
+
 
 class FakeWin32:
     """`primary`: the primary monitor in physical pixels. `capture` returns a synthetic gradient,
     never real screen content."""
 
     def __init__(self, windows: list[FakeWindow], foreground: int | None = None,
-                 primary: Rect = Rect(0, 0, 1920, 1080)) -> None:
+                 primary: Rect = Rect(0, 0, 1920, 1080),
+                 explorer: dict[int, list[str]] | None = None) -> None:
         self._w = {w.hwnd: w for w in windows}
         self._order = [w.hwnd for w in windows]
         self._fg = foreground
         self.primary = primary
         self.captures: list[Rect] = []
+        # Explorer HWND → LocationURLs; None simulates a Shell.Application failure.
+        self.explorer = {} if explorer is None else explorer
+        self.shell_fails = False
+
+    def explorer_locations(self):
+        return None if self.shell_fails else self.explorer
 
     def primary_monitor(self): return self.primary
 

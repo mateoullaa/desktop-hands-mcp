@@ -67,6 +67,24 @@ Read-only tools apply only rule 1 and NO-CAPTURE.
 - **Confidential detection:** Explorer windows by real path (`Shell.Application` → `LocationURL`),
   other windows by a title match on `private-folder`, plus extra patterns from
   `~/.desktop-hands/config.toml` (not versioned, outside OneDrive).
+- **Password managers** (Mateo, 2026-11-21: usable by anyone, whatever manager they run). By
+  process: KeePass, KeePassXC, Bitwarden, 1Password. By case-insensitive title/path substring:
+  `password`, `contraseña`, `wallet` (browser password pages, which have no process of their own)
+  and the common product names (KeePass, Bitwarden, 1Password, LastPass, Dashlane, NordPass,
+  Proton Pass, Enpass, RoboForm, Keeper). The lists live in `desktop_hands/denylist.py`.
+- **Explorer fails closed:** a tab with no file path (Home and This PC list recent files), a
+  window the Shell doesn't list, or a Shell that can't be read counts as confidential.
+- **`config.toml` only adds** to the defaults, never removes. Unknown sections or keys, wrong
+  types or empty strings make the server refuse to start (`init.py` reports it too):
+
+  ```toml
+  [no_capture]
+  patterns = ["mybank"]        # title and Explorer path substrings
+  processes = ["Enpass.exe"]
+  [no_input]
+  processes = ["Slack.exe"]
+  ```
+- Refusals name the rule, never the title or path they matched.
 - **Residual risk (accepted, v1):** text typed into Edge's address bar can trigger protocol
   handlers. Windows shows its own confirmation, and `ask` gates every `type`.
 

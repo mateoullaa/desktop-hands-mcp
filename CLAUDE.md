@@ -19,7 +19,8 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
   pipeline every tool goes through, in spec order. `settings_check.py` (stdlib only) is the one
   `allow`-entry checker: the server runs it at startup and per action call, and `init.py`
   imports it. `capture.py` handles screenshots (primary monitor, in memory only), ids, staleness
-  and the screenshot-pixel → physical-pixel mapping.
+  and the screenshot-pixel → physical-pixel mapping. `denylist.py` holds NO-CAPTURE and
+  NO-INPUT plus the `~/.desktop-hands/config.toml` loader (stdlib only; `init.py` validates it).
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's
   Python.
 - `.mcp.json`: launches the venv's Python with `-m desktop_hands`, so start Claude Code from the

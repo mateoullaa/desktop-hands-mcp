@@ -4,8 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-# The same checker the server runs at startup and before every action call (stdlib only).
-from desktop_hands import settings_check
+# The same checkers the server runs at startup (stdlib only).
+from desktop_hands import denylist, settings_check
 
 ROOT = Path(__file__).resolve().parent
 REQUIRED = [
@@ -28,6 +28,10 @@ def main() -> int:
         errors.append("CLAUDE.md is empty")
 
     errors += settings_check.findings(settings_check.settings_files(ROOT))
+    try:
+        denylist.load_config()  # ~/.desktop-hands/config.toml; missing is fine
+    except denylist.ConfigError as exc:
+        errors.append(f"config.toml: {exc} (the server would refuse to start)")
 
     try:
         ask = set(settings_check.load_permissions(ROOT / ".claude" / "settings.json").get("ask", []))

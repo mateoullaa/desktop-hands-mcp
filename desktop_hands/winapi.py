@@ -175,6 +175,26 @@ class Win32:
             raise RuntimeError("could not read the primary monitor size")
         return Rect(0, 0, w, h)
 
+    def explorer_locations(self) -> dict[int, list[str]] | None:
+        """Explorer HWND → LocationURL of each of its tabs, via Shell.Application. None on any
+        failure (callers then treat every Explorer window as confidential)."""
+        try:
+            import comtypes
+            import comtypes.client
+
+            comtypes.CoInitialize()  # per thread; safe to repeat
+            shell = comtypes.client.CreateObject("Shell.Application", dynamic=True)
+            wins = shell.Windows()
+            out: dict[int, list[str]] = {}
+            for i in range(wins.Count):
+                w = wins.Item(i)
+                if w is None:
+                    continue
+                out.setdefault(int(w.HWND), []).append(str(w.LocationURL or ""))
+            return out
+        except Exception:  # COM errors come in many types; any of them means "can't tell"
+            return None
+
     def capture(self, region: Rect) -> bytes:
         """Raw RGB bytes of `region`, held in memory only (callers never write them to disk)."""
         import mss

@@ -10,6 +10,7 @@ from mcp.client.client import Client
 from PIL import Image as PILImage
 
 from desktop_hands.capture import ScreenshotStore
+from desktop_hands.denylist import Config, Denylist
 from desktop_hands.guards import Guards, not_built_yet
 from desktop_hands.server import build_server
 from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
@@ -34,7 +35,8 @@ def _server(tmp_path, sleep=None, no_capture=lambda: None):
     refuse = not_built_yet("test")
     guards = Guards(stop, RunState(), settings=refuse, target_check=refuse, focus=refuse,
                     no_capture=no_capture, before_act=shots.invalidate)
-    return build_server(api, guards, shots, sleep=sleep or FakeSleep()), stop
+    server = build_server(api, guards, shots, Denylist(api, Config()), sleep=sleep or FakeSleep())
+    return server, stop
 
 
 def _call(server, tool, args=None):

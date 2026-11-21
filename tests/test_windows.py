@@ -1,6 +1,11 @@
+from desktop_hands.denylist import Config, Denylist
 from desktop_hands.windows import list_windows
 from desktop_hands.winapi import Rect
 from tests.fakes import FakeWin32, FakeWindow
+
+
+def _list(api):
+    return list_windows(api, Denylist(api, Config()))
 
 
 def test_filters_hidden_cloaked_tool_and_untitled():
@@ -12,7 +17,7 @@ def test_filters_hidden_cloaked_tool_and_untitled():
         FakeWindow(5, title=""),
         FakeWindow(6, title="also kept", minimized=True),
     ])
-    assert [w["id"] for w in list_windows(api)] == [1, 6]
+    assert [w["id"] for w in _list(api)] == [1, 6]
 
 
 def test_fields_and_foreground():
@@ -21,9 +26,9 @@ def test_fields_and_foreground():
                    rect=Rect(-8, -8, 1928, 1048)),
         FakeWindow(11, title="b", pid=8, process=None, minimized=True),
     ], foreground=10)
-    a, b = list_windows(api)
+    a, b = _list(api)
     assert a == {
-        "id": 10, "title": "a", "process": "msedge.exe", "pid": 7,
+        "id": 10, "title": "a", "no_capture": False, "process": "msedge.exe", "pid": 7,
         "class_name": "Chrome_WidgetWin_1",
         "rect": {"left": -8, "top": -8, "right": 1928, "bottom": 1048},
         "minimized": False, "foreground": True,
@@ -33,4 +38,4 @@ def test_fields_and_foreground():
 
 
 def test_empty_desktop():
-    assert list_windows(FakeWin32([])) == []
+    assert _list(FakeWin32([])) == []
