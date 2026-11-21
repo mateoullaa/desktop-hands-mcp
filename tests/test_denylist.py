@@ -156,6 +156,23 @@ def test_unreadable_process_fails_closed():
     assert d.no_input_refusal(1) == "NO-INPUT: target process can't be identified"
 
 
+@pytest.mark.parametrize("window", [
+    FakeWindow(1, title="Database.kdbx", process="KeePass.exe"),
+    FakeWindow(1, title="Vault", process="KeePassXC.exe"),
+    FakeWindow(1, title="Contraseñas - Personal - Microsoft Edge", process="msedge.exe"),
+    FakeWindow(1, title="x - private-folder - Notepad", process="notepad.exe"),
+])
+def test_no_capture_windows_are_no_input(window):
+    _, d = _deny([window])
+    assert d.no_input_refusal(1) == "NO-INPUT: password manager or confidential window"
+
+
+def test_config_password_manager_is_no_input():
+    config = Config(no_capture_processes=dl.NO_CAPTURE_PROCESSES | {"enpass.exe"})
+    _, d = _deny([FakeWindow(1, title="Enpass", process="Enpass.exe")], config=config)
+    assert d.no_input_refusal(1) == "NO-INPUT: password manager or confidential window"
+
+
 def test_run_dialog_is_no_input():
     # The Run dialog is a #32770 dialog owned by explorer.exe.
     _, d = _deny([FakeWindow(1, process="explorer.exe", class_name="#32770")])

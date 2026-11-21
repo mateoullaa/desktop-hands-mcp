@@ -72,6 +72,8 @@ integrity, or if the level can't be read. It also refuses on a settings match or
   detecting focus on the address bar has the same UIA problem as VS Code's terminal), Task Manager,
   the desktop and the taskbar. Match by process and window class, never by localized title alone.
 - Terminals are NO-INPUT only: Claude Code runs in one and must stay visible.
+- **Every NO-CAPTURE window is NO-INPUT too** (Mateo, 2026-11-21): no typing or clicking into a
+  password manager, a browser password page or a confidential window.
 - **Confidential detection:** Explorer windows by real path (`Shell.Application` → `LocationURL`),
   other windows by a title match on `private-folder`, plus extra patterns from
   `~/.desktop-hands/config.toml` (not versioned, outside OneDrive).

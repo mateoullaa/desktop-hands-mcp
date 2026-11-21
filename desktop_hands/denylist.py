@@ -158,4 +158,8 @@ class Denylist:
         rule = self.config.no_input_processes.get(process.lower())
         if rule:
             return f"NO-INPUT: {rule} ({process})"
+        # Every NO-CAPTURE window is NO-INPUT too (Mateo, 2026-11-21). Explorer windows never get
+        # here (refused by class above), so no Shell lookup is needed: pass an empty map.
+        if self.is_confidential(hwnd, {}):
+            return "NO-INPUT: password manager or confidential window"
         return None

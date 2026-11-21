@@ -18,6 +18,22 @@ Owned by the Planner. A task is done when its `task N: ...` commit exists (no `P
 | 11 | **Permission verification** | **Live:** does `ask` still prompt in auto mode (record in `CLAUDE.md`); a mid-session "don't ask again" makes the next call refuse |
 | 12 | **E2E** | **Live:** `/demo` passes 3 of 3 runs within 40 steps; `.mcp.json` expansion verified on the notebook |
 
+## Carried into task 8 (status at 2026-11-21, after task 7)
+
+Tasks 1–7 are done. The guard pipeline is fully wired in `main()` (no placeholders), but no
+action tool exists yet (task 9), so nothing can act on the desktop. Unverified until a live run:
+
+- Mouse normalization lands on the intended pixel at 125% (this PC): compare `GetCursorPos`
+  after a tagged move. Takeover detection (task 8) needs this expected position anyway.
+- `set_foreground` via `AttachThreadInput` actually beats the foreground lock when Claude Code
+  (VS Code) is in front. If it doesn't, the spec's other option (a tagged Alt tap) sends a key
+  to the front window: propose it to Mateo before using it.
+- The browser password-page title patterns (`password`, `contraseña`, `wallet`) match Edge's
+  real password page titles on this PC: open it, `list_windows` shows it redacted.
+- Reading the integrity level of a real High-integrity process (none was open in task 7).
+- The task 8 live checks in the table: "Córdoba" in Notepad; the hotkey during a 200-char
+  `type`.
+
 ## Planner self-audit — 2026-11-20
 
 - **Scope: PASS.** Cut from v1: multi-monitor support, detecting VS Code's integrated terminal
