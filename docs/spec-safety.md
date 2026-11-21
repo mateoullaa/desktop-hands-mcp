@@ -9,11 +9,17 @@ and the kill switches. The denylists are defense in depth, accepted as imperfect
 2. Settings check (below) finds a match? Refuse, naming the entry.
 3. Step limit is latched? Refuse.
 4. Count the step (steps 41 and later latch and refuse). Start or extend the run.
-5. NO-INPUT target? Refuse. Elevated target (or its integrity level can't be read)? Refuse.
+5. `target_window` not handed out by `list_windows`, gone, or now owned by another process?
+   Refuse. NO-INPUT target? Refuse. Elevated target (or its integrity level can't be read)?
+   Refuse. Not on the primary monitor? Refuse.
 6. Focus `target_window` and verify it is the foreground window. If not: refuse, no input sent.
 7. Act, checking the kill hotkey state before each event and STOPPED between `type` chunks.
 
 Read-only tools apply only rule 1 and NO-CAPTURE.
+
+**Startup (Mateo, 2026-11-21):** the server refuses to start if its own token is High or System
+integrity, or if the level can't be read. It also refuses on a settings match or a malformed
+`config.toml` (below).
 
 ## Run window and step limit
 
@@ -39,10 +45,12 @@ Read-only tools apply only rule 1 and NO-CAPTURE.
 - All input goes through `SendInput` via `ctypes`, with each event tagged in `dwExtraInfo`.
   No pyautogui.
 - `type` uses `KEYEVENTF_UNICODE`, sent in chunks of 20 characters, and checks STOPPED between
-  chunks.
+  chunks. Newlines and tabs go as Enter/Tab presses. Events go one at a time, with the kill
+  hotkey state checked before each.
 - **Focus routine:** restore the window if minimized → `SetForegroundWindow` (with a tagged
   synthetic Alt tap or `AttachThreadInput` to beat the foreground lock) → verify with
-  `GetForegroundWindow`, retrying once.
+  `GetForegroundWindow`, retrying once. **v1 uses `AttachThreadInput` only:** an Alt tap would
+  land in whatever window is in front, which may be a NO-INPUT terminal.
 - **`key` allowlist** (anything else is refused, including every `win` combo, `alt+tab`,
   `alt+f4`, `ctrl+shift+esc`, `f12`, `ctrl+shift+i/j/c`, `ctrl+alt+*` and `shift+f10`):
   - single keys: `enter`, `tab`, `shift+tab`, `esc`, `backspace`, `delete`, `up`, `down`, `left`,

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ctypes
 from dataclasses import dataclass, field
 
+from desktop_hands.sendinput import INPUT, INPUT_KEYBOARD
 from desktop_hands.winapi import Rect
 
 
@@ -19,6 +21,9 @@ class FakeWindow:
     cloaked: bool = False
     tool: bool = False
     minimized: bool = False
+    integrity: int | None = 0x2000  # Medium; None = unreadable
+    exists: bool = True
+    takes_focus: bool = True        # False: SetForegroundWindow is ignored (foreground lock)
 
     def __post_init__(self) -> None:
         if self.pid is None:
@@ -40,6 +45,8 @@ class FakeWin32:
         # Explorer HWND → LocationURLs; None simulates a Shell.Application failure.
         self.explorer = {} if explorer is None else explorer
         self.shell_fails = False
+        self.own_integrity: int | None = 0x2000  # the server's own level (Medium)
+        self.calls: list[str] = []               # focus calls, in order
 
     def explorer_locations(self):
         return None if self.shell_fails else self.explorer
@@ -64,6 +71,41 @@ class FakeWin32:
         return next(w.process for w in self._w.values() if w.pid == pid)
     def rect(self, h): return self._w[h].rect
     def foreground(self): return self._fg
+
+    # --- focus and integrity ---
+    def _log(self, entry: str) -> None:
+        self.calls.append(entry)
+
+    def is_window(self, h): return h in self._w and self._w[h].exists
+    def restore(self, h):
+        self._log(f"restore:{h}")
+        self._w[h].minimized = False
+    def set_foreground(self, h):
+        self._log(f"set_foreground:{h}")
+        if self._w[h].takes_focus:
+            self._fg = h
+    def integrity_level(self, pid):
+        return next(w.integrity for w in self._w.values() if w.pid == pid)
+    def own_integrity_level(self): return self.own_integrity
+
+
+class FakeSendInput:
+    """A `user32` stand-in for Sender: records each event as a plain tuple, never sends."""
+
+    def __init__(self, accept: int = 1) -> None:
+        self.accept = accept  # SendInput's return value per call (1 = inserted)
+        self.events: list[tuple] = []
+
+    def SendInput(self, n, arr, size):
+        assert n == 1 and size == ctypes.sizeof(INPUT)
+        ev = arr[0]
+        if ev.type == INPUT_KEYBOARD:
+            k = ev.ki
+            self.events.append(("key", k.wVk, k.wScan, k.dwFlags, k.dwExtraInfo))
+        else:
+            m = ev.mi
+            self.events.append(("mouse", m.dx, m.dy, m.mouseData, m.dwFlags, m.dwExtraInfo))
+        return self.accept
 
 
 class FakeUser32:

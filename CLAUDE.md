@@ -21,6 +21,9 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
   imports it. `capture.py` handles screenshots (primary monitor, in memory only), ids, staleness
   and the screenshot-pixel → physical-pixel mapping. `denylist.py` holds NO-CAPTURE and
   NO-INPUT plus the `~/.desktop-hands/config.toml` loader (stdlib only; `init.py` validates it).
+  `sendinput.py` builds tagged `SendInput` events and sends them through an injected `user32`.
+  `targets.py` holds rule 5 (known id, NO-INPUT, elevation, primary), rule 6 (focus) and the
+  startup self-integrity check.
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's
   Python.
 - `.mcp.json`: launches the venv's Python with `-m desktop_hands`, so start Claude Code from the

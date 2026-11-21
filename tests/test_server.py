@@ -14,6 +14,7 @@ from desktop_hands.denylist import Config, Denylist
 from desktop_hands.guards import Guards, not_built_yet
 from desktop_hands.server import build_server
 from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
+from desktop_hands.targets import KnownWindows
 from tests.fakes import FakeWin32, FakeWindow
 
 PKG = Path(__file__).resolve().parent.parent / "desktop_hands"
@@ -35,7 +36,8 @@ def _server(tmp_path, sleep=None, no_capture=lambda: None):
     refuse = not_built_yet("test")
     guards = Guards(stop, RunState(), settings=refuse, target_check=refuse, focus=refuse,
                     no_capture=no_capture, before_act=shots.invalidate)
-    server = build_server(api, guards, shots, Denylist(api, Config()), sleep=sleep or FakeSleep())
+    server = build_server(api, guards, shots, Denylist(api, Config()), KnownWindows(),
+                          sleep=sleep or FakeSleep())
     return server, stop
 
 

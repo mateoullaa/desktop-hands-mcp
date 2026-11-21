@@ -17,8 +17,10 @@ from mcp.types import TextContent
 from desktop_hands import capture, settings_check, windows
 from desktop_hands.capture import ScreenshotStore
 from desktop_hands.denylist import Config, ConfigError, Denylist, load_config
-from desktop_hands.guards import Guards, Refused, not_built_yet
+from desktop_hands.guards import Guards, Refused
 from desktop_hands.state import RunState, StopFlag
+from desktop_hands.targets import (KnownWindows, make_focus, make_target_check,
+                                   own_integrity_refusal)
 
 log = logging.getLogger("desktop_hands")
 
@@ -26,7 +28,7 @@ WAIT_MAX_SECONDS = 10.0
 
 
 def build_server(api, guards: Guards, shots: ScreenshotStore, denylist: Denylist,
-                 sleep=anyio.sleep) -> MCPServer:
+                 known: KnownWindows, sleep=anyio.sleep) -> MCPServer:
     server = MCPServer(name="desktop-hands", log_level="WARNING")
 
     def read_only_guard(captures: bool = False) -> None:
@@ -52,7 +54,10 @@ def build_server(api, guards: Guards, shots: ScreenshotStore, denylist: Denylist
         "no_capture windows (password managers, confidential) are redacted. Read-only."))
     def list_windows() -> dict:
         read_only_guard()
-        return {"windows": windows.list_windows(api, denylist)}
+        rows = windows.list_windows(api, denylist)
+        for row in rows:
+            known.record(row["id"], row["pid"])  # only listed ids are valid target_windows
+        return {"windows": rows}
 
     @server.tool(description=(
         f"Wait for the screen to settle, at most {WAIT_MAX_SECONDS:g} s. Read-only. "
@@ -91,6 +96,14 @@ def startup_config() -> Config:
         raise SystemExit(f"desktop-hands refuses to start: {exc}") from None
 
 
+def startup_integrity_check(api) -> None:
+    """Refuse to start while the server itself runs elevated, or its level can't be read."""
+    refusal = own_integrity_refusal(api)
+    if refusal is not None:
+        log.error("refusing to start: %s", refusal)
+        raise SystemExit(f"desktop-hands refuses to start: {refusal}")
+
+
 def main() -> None:
     _log_to_stderr()
     startup_settings_check()
@@ -100,16 +113,18 @@ def main() -> None:
     # Before any screen or coordinate call. Fails closed.
     winapi.set_dpi_awareness(winapi.load_user32())
     api = winapi.Win32()
+    startup_integrity_check(api)
     denylist = Denylist(api, config)
     shots = ScreenshotStore()
+    known = KnownWindows()
     guards = Guards(
         StopFlag(), RunState(),
         settings=settings_check.refusal,
-        target_check=not_built_yet("NO-INPUT/elevation check (task 7)"),
-        focus=not_built_yet("focus check (task 7)"),
+        target_check=make_target_check(api, known, denylist),
+        focus=make_focus(api),
         no_capture=denylist.no_capture_refusal,
         before_act=shots.invalidate,
     )
-    server = build_server(api, guards, shots, denylist)
+    server = build_server(api, guards, shots, denylist, known)
     log.info("desktop-hands starting (stdio)")
     server.run("stdio")

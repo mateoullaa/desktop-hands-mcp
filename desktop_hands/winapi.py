@@ -19,6 +19,17 @@ DWMWA_CLOAKED = 14
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 SM_CXSCREEN = 0
 SM_CYSCREEN = 1
+SW_RESTORE = 9
+TOKEN_QUERY = 0x0008
+TOKEN_INTEGRITY_LEVEL = 25  # TOKEN_INFORMATION_CLASS.TokenIntegrityLevel
+
+
+class _SID_AND_ATTRIBUTES(ctypes.Structure):
+    _fields_ = [("Sid", ctypes.c_void_p), ("Attributes", wt.DWORD)]
+
+
+class _TOKEN_MANDATORY_LABEL(ctypes.Structure):
+    _fields_ = [("Label", _SID_AND_ATTRIBUTES)]
 
 
 class DpiAwarenessError(RuntimeError):
@@ -71,6 +82,20 @@ def load_user32():
     user32.GetForegroundWindow.restype = wt.HWND
     user32.GetSystemMetrics.argtypes = [ctypes.c_int]
     user32.GetSystemMetrics.restype = ctypes.c_int
+    user32.IsWindow.argtypes = [wt.HWND]
+    user32.IsWindow.restype = wt.BOOL
+    user32.ShowWindow.argtypes = [wt.HWND, ctypes.c_int]
+    user32.ShowWindow.restype = wt.BOOL
+    user32.BringWindowToTop.argtypes = [wt.HWND]
+    user32.BringWindowToTop.restype = wt.BOOL
+    user32.SetForegroundWindow.argtypes = [wt.HWND]
+    user32.SetForegroundWindow.restype = wt.BOOL
+    user32.AttachThreadInput.argtypes = [wt.DWORD, wt.DWORD, wt.BOOL]
+    user32.AttachThreadInput.restype = wt.BOOL
+    from desktop_hands.sendinput import INPUT
+
+    user32.SendInput.argtypes = [wt.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+    user32.SendInput.restype = wt.UINT
     return user32
 
 
@@ -98,6 +123,20 @@ class Win32:
         self.kernel32.QueryFullProcessImageNameW.restype = wt.BOOL
         self.kernel32.CloseHandle.argtypes = [wt.HANDLE]
         self.kernel32.CloseHandle.restype = wt.BOOL
+        self.kernel32.GetCurrentThreadId.argtypes = []
+        self.kernel32.GetCurrentThreadId.restype = wt.DWORD
+        self.kernel32.GetCurrentProcess.argtypes = []
+        self.kernel32.GetCurrentProcess.restype = wt.HANDLE
+        self.advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        self.advapi32.OpenProcessToken.argtypes = [wt.HANDLE, wt.DWORD, ctypes.POINTER(wt.HANDLE)]
+        self.advapi32.OpenProcessToken.restype = wt.BOOL
+        self.advapi32.GetTokenInformation.argtypes = [
+            wt.HANDLE, ctypes.c_int, ctypes.c_void_p, wt.DWORD, ctypes.POINTER(wt.DWORD)]
+        self.advapi32.GetTokenInformation.restype = wt.BOOL
+        self.advapi32.GetSidSubAuthorityCount.argtypes = [ctypes.c_void_p]
+        self.advapi32.GetSidSubAuthorityCount.restype = ctypes.POINTER(ctypes.c_ubyte)
+        self.advapi32.GetSidSubAuthority.argtypes = [ctypes.c_void_p, wt.DWORD]
+        self.advapi32.GetSidSubAuthority.restype = ctypes.POINTER(wt.DWORD)
         self.dwmapi = ctypes.WinDLL("dwmapi")
         self.dwmapi.DwmGetWindowAttribute.argtypes = [
             wt.HWND, wt.DWORD, ctypes.c_void_p, wt.DWORD]
@@ -174,6 +213,62 @@ class Win32:
         if w <= 0 or h <= 0:
             raise RuntimeError("could not read the primary monitor size")
         return Rect(0, 0, w, h)
+
+    def is_window(self, hwnd: int) -> bool:
+        return bool(self.user32.IsWindow(hwnd))
+
+    def restore(self, hwnd: int) -> None:
+        self.user32.ShowWindow(hwnd, SW_RESTORE)
+
+    def set_foreground(self, hwnd: int) -> None:
+        """SetForegroundWindow past the foreground lock by attaching to the foreground thread's
+        input queue. Sends no input events. The caller verifies with foreground()."""
+        fg = self.user32.GetForegroundWindow()
+        fg_thread = self.user32.GetWindowThreadProcessId(fg, None) if fg else 0
+        me = self.kernel32.GetCurrentThreadId()
+        attached = bool(fg_thread and fg_thread != me
+                        and self.user32.AttachThreadInput(me, fg_thread, True))
+        try:
+            self.user32.BringWindowToTop(hwnd)
+            self.user32.SetForegroundWindow(hwnd)
+        finally:
+            if attached:
+                self.user32.AttachThreadInput(me, fg_thread, False)
+
+    def _token_integrity(self, process_handle) -> int | None:
+        token = wt.HANDLE()
+        if not self.advapi32.OpenProcessToken(process_handle, TOKEN_QUERY, ctypes.byref(token)):
+            return None
+        try:
+            size = wt.DWORD(0)
+            self.advapi32.GetTokenInformation(token, TOKEN_INTEGRITY_LEVEL, None, 0,
+                                              ctypes.byref(size))
+            if size.value == 0:
+                return None
+            buf = ctypes.create_string_buffer(size.value)
+            if not self.advapi32.GetTokenInformation(token, TOKEN_INTEGRITY_LEVEL, buf, size,
+                                                     ctypes.byref(size)):
+                return None
+            sid = ctypes.cast(buf, ctypes.POINTER(_TOKEN_MANDATORY_LABEL)).contents.Label.Sid
+            count = self.advapi32.GetSidSubAuthorityCount(sid).contents.value
+            if count == 0:
+                return None
+            return self.advapi32.GetSidSubAuthority(sid, count - 1).contents.value
+        finally:
+            self.kernel32.CloseHandle(token)
+
+    def integrity_level(self, pid: int) -> int | None:
+        """Mandatory integrity RID of `pid` (0x2000 Medium, 0x3000 High...), None if unreadable."""
+        handle = self.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+        if not handle:
+            return None
+        try:
+            return self._token_integrity(handle)
+        finally:
+            self.kernel32.CloseHandle(handle)
+
+    def own_integrity_level(self) -> int | None:
+        return self._token_integrity(self.kernel32.GetCurrentProcess())
 
     def explorer_locations(self) -> dict[int, list[str]] | None:
         """Explorer HWND → LocationURL of each of its tabs, via Shell.Application. None on any
