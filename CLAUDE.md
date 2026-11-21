@@ -14,7 +14,8 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
 ## Layout
 
 - `desktop_hands/`: the server package. `winapi.py` is the only module that calls Win32; the rest
-  takes an `api` object. Entry point `python -m desktop_hands`.
+  takes an `api` object. Entry point `python -m desktop_hands`. `state.py` holds the safety
+  state (STOPPED flag, run window, step latch), with an injected clock.
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's
   Python.
 - `.mcp.json`: launches the venv's Python with `-m desktop_hands`, so start Claude Code from the
