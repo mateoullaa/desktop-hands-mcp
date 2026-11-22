@@ -5,6 +5,13 @@ from __future__ import annotations
 from desktop_hands.denylist import REDACTED, Denylist
 
 
+def is_app_window(api, hwnd: int) -> bool:
+    """What list_windows lists: visible, uncloaked, titled, not a tool window. Popups, menus
+    and dropdowns usually fail this test; another app window passes it."""
+    return (api.is_visible(hwnd) and not api.is_cloaked(hwnd) and not api.is_tool_window(hwnd)
+            and bool(api.title(hwnd)))
+
+
 def list_windows(api, denylist: Denylist) -> list[dict]:
     """Visible, uncloaked, titled top-level windows that are not tool windows.
 
@@ -16,11 +23,9 @@ def list_windows(api, denylist: Denylist) -> list[dict]:
     explorer = denylist.explorer_paths()
     out = []
     for hwnd in api.top_level_windows():
-        if not api.is_visible(hwnd) or api.is_cloaked(hwnd) or api.is_tool_window(hwnd):
+        if not is_app_window(api, hwnd):
             continue
         title = api.title(hwnd)
-        if not title:
-            continue
         confidential = denylist.is_confidential(hwnd, explorer)
         pid = api.pid(hwnd)
         r = api.rect(hwnd)

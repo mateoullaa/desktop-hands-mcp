@@ -46,6 +46,85 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
   next call was refused.
 - Still open: Edge's password-page titles and a real High-integrity process (`levels` phase).
 
+## Next live session (needs Mateo present)
+
+1. `/mcp` reconnect: the running server predates the action tools. Check that 15 tools are
+   listed (4 read-only + 11 actions) and that each action prompts (`ask`).
+2. Leftover from task 7: `tools/live_check_task8.py levels` with an elevated window open and
+   Edge's password page open (expect High for the elevated one; `no_capture=True` for Edge).
+3. First supervised tool calls, keyboard-only approvals: `launch_app` Notepad → `type`
+   "Córdoba" → `key ctrl+a` → `key ctrl+c` → `read_clipboard`. Then `ui_tree` on Notepad and a
+   `click_element`. Kill hotkey once mid-`type`, then Mateo deletes STOPPED.
+   Measure `click_element`'s centre check on Edge and Notepad buttons (read-only part first):
+   on VS Code it accepted 5 of 10 visible buttons; the rest fall back to a screenshot `click`.
+   Check too that Edge's `ctrl+c` is recorded (the clipboard owner must be Edge's process).
+4. Task 11: does `ask` still prompt in auto mode (record the answer in `CLAUDE.md`); a mid-session
+   "don't ask again" makes the next call refuse (the settings check).
+5. Task 12: `/demo` 3 of 3 within 40 steps; `.mcp.json` expansion on the notebook.
+
+## Proposed spec additions (task 9, waiting for Mateo's OK; already in code, refusals only)
+
+`docs/spec-safety.md` is unchanged until Mateo approves. The code already does all of this:
+
+1. **Point on target:** after focus, the window under a click, a drag end or a scroll point must be
+   `target_window`, or a popup of the same process that is not NO-INPUT. Otherwise refuse, with
+   no input sent.
+2. **Focus re-check mid-`type`:** before every 20-character chunk; if another window took the
+   foreground, refuse (`focus check failed: ...`).
+3. **Release on interruption:** an action cut short (kill switch, blocked `SendInput`) sends
+   key-up/button-up for whatever it still holds, so Ctrl or the mouse button is never left down.
+4. **Argument limits:** `type` max 1,000 characters, no control characters except newline/tab;
+   `scroll` 1-10 notches, `up`/`down` only; `target` required, max 200 characters. Bad arguments
+   refuse before the step is counted.
+5. **`launch_app`** runs rules 1-4 only (there is no window yet), then waits up to 10 s for a new
+   window of that app and returns its id.
+6. **One lock:** action and capture calls never run concurrently (mcp runs sync tools in worker
+   threads).
+
+Added after the independent review of task 9 (2026-11-22):
+
+7. **Coordinates need an image of the right arrangement:** a click/drag/scroll refuses a
+   `screenshot_id` taken while `target_window` was not the foreground (focus could raise the
+   window and change what is under the pixel). No step is counted; `focus` returns a usable
+   image. A foreground change during the capture marks the image as matching no window.
+8. **Popups, tightened:** a covering window of the same process passes only if `target_window`
+   owns it (`GA_ROOTOWNER`) or it is not an ordinary app window. A second Edge window does not.
+9. **Focus checked before every typed event**, not only every 20 characters.
+10. **An interrupted drag (or click) sends Esc before the button-up**, so a drag is cancelled, not
+    dropped into whatever window is now under the cursor.
+11. **Clipboard:** the copy is recorded once the sequence number holds for 150 ms; the number is
+    checked again after the read; at most 2,001 characters are read; the log keeps only the
+    clipboard text's length.
+12. **`launch_app`** checks the kill switches first and starts apps by absolute path only
+    (Notepad from `%SystemRoot%\System32`, Edge from its App Paths registration).
+13. **`type` refuses text that can't be encoded** (a lone surrogate); the log never raises.
+
+Task 10 (`ui_tree`, `click_element`), also code-only:
+
+14. `ui_tree` refuses an unlisted window, any visible NO-CAPTURE window and a confidential
+    target (even minimized). Never reads a password field's value. Limits: depth ≤ 15,
+    nodes ≤ 600, at most 5,000 nodes visited, 10 s per walk.
+15. `click_element` re-resolves the element by runtime id after focus (gone, offscreen, moved
+    more than 2 px, or a different name or type: stale), then runs the same point check as
+    `click`.
+
+Added after the independent review of task 10 (2026-11-22):
+
+16. UIA walks: sibling lists capped at 2,000 per node; every UIA call runs on a daemon worker
+    that is replaced if a call hangs; a timed-out walk is cancelled and issues no more ids.
+17. No element id for an empty runtime id; ids from a failed walk are dropped.
+18. `ui_tree` re-checks NO-CAPTURE (anywhere and on the window) after the walk.
+19. `click_element` hit-tests the element's centre: it must find the element, a descendant,
+    the same element via another provider (same type and rect), or one of its ancestors.
+    Otherwise it refuses and suggests a screenshot `click`.
+20. Values of fields whose name looks secret (password, PIN, CVV, clave...) are never shown.
+21. A copy is recorded only if the clipboard owner is target_window's process.
+22. The log keeps only the length of `type` text; Edge's App Paths entry must end in
+    `msedge.exe`.
+
+Commit note: tasks 9 and 10 share `actions.py` and `server.py`, so they landed in one commit
+whose subject names both.
+
 ## Planner self-audit — 2026-11-20
 
 - **Scope: PASS.** Cut from v1: multi-monitor support, detecting VS Code's integrated terminal

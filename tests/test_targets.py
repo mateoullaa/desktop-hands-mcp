@@ -6,7 +6,8 @@ from desktop_hands.guards import Refused
 from desktop_hands.targets import (KnownWindows, elevation_refusal, make_focus,
                                    make_target_check, own_integrity_refusal)
 from desktop_hands.winapi import Rect
-from tests.fakes import FakeSendInput, FakeWin32, FakeWindow, fake_sender
+from tests.fakes import (FakeSendInput, FakeWin32, FakeWindow, fake_actions,
+                         fake_sender)
 from tests.test_guards import make_guards
 
 
@@ -158,7 +159,9 @@ def test_list_windows_registers_target_ids(tmp_path):
     ok = lambda *a: None  # noqa: E731
     guards = Guards(StopFlag(tmp_path / "STOPPED"), RunState(), settings=ok, target_check=ok,
                     focus=ok, no_capture=ok, before_act=shots.invalidate)
-    srv = server.build_server(api, guards, shots, Denylist(api, Config()), known)
+    deny = Denylist(api, Config())
+    actions, lock, _ = fake_actions(api, guards, shots, deny, known, tmp_path / "logs")
+    srv = server.build_server(api, guards, shots, deny, known, actions=actions, lock=lock)
     assert known.refusal(api, 42) is not None  # not listed yet
 
     async def go():

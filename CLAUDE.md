@@ -25,6 +25,11 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
   `targets.py` holds rule 5 (known id, NO-INPUT, elevation, primary), rule 6 (focus) and the
   startup self-integrity check. `killswitch.py` holds the hotkey thread and the takeover poller;
   both latch STOPPED, and the Sender asks `KillSwitches.interrupted()` before every event.
+  `actions.py` is the action tool layer (key allowlist, clipboard rule, point-on-target check,
+  post-action image), all under one lock shared with the capture tools; `server.py` only wraps
+  it. `actionlog.py` writes `~/.desktop-hands/logs/<date>/` (no titles; no image under
+  NO-CAPTURE). `uitree.py` is the pure `ui_tree` / element-id logic; `uia.py` is the only module
+  that imports `uiautomation`, and runs every walk on one dedicated COM thread.
 - `tools/`: live-check scripts (`live_check_task8.py`). They act on the real desktop: run them
   only with Mateo present and his OK, with the MCP server disconnected.
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's

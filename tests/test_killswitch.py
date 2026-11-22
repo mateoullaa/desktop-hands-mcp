@@ -237,7 +237,10 @@ def test_hotkey_latches_stopped(stop):
         api.push(1, 0x0113, 0)                 # WM_TIMER: ignored
         api.push(1, WM_HOTKEY, HOTKEY_ID)
         assert wait_for(lambda: hk.fired)
-        assert stop.is_set()
+        assert stop.is_set()  # in memory at once: input stops before the file is even written
+        # `fired` is set before the flag file is written, so wait for the write to land.
+        assert wait_for(lambda: stop.path.is_file()
+                        and stop.path.read_text(encoding="utf-8").strip() != "")
         assert stop.path.read_text(encoding="utf-8").split(" ", 1)[1].strip() == "hotkey"
         assert hk.alive()  # keeps listening
     finally:
@@ -398,3 +401,6 @@ def test_main_wires_the_kill_switches_before_serving():
     assert "make_kill_switches(api, stop, run)" in source
     assert source.index("startup_kill_switches") < source.index("server.run")
     assert "Guards(\n        stop, run," in source  # the guards share the switches' STOPPED/run
+    # The real Sender asks the kill switches before every event and announces every move.
+    assert "interrupted=switches.interrupted" in source
+    assert "expect_move=switches.takeover.expect" in source

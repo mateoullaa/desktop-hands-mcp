@@ -28,6 +28,7 @@ class Shot:
     phys_h: int
     img_w: int     # the image Claude sees
     img_h: int
+    foreground: int | None = None  # the window in front when it was taken
 
     @property
     def scale(self) -> float:
@@ -59,11 +60,12 @@ class ScreenshotStore:
         self._valid.clear()
         self.latest = None
 
-    def register(self, region: Rect, size: str) -> Shot:
+    def register(self, region: Rect, size: str, foreground: int | None = None) -> Shot:
         phys_w, phys_h = region.right - region.left, region.bottom - region.top
         img_w, img_h = scaled_size(phys_w, phys_h, LONG_EDGE[size])
         self._issued += 1
-        shot = Shot(f"s{self._issued}", region.left, region.top, phys_w, phys_h, img_w, img_h)
+        shot = Shot(f"s{self._issued}", region.left, region.top, phys_w, phys_h, img_w, img_h,
+                    foreground)
         self._valid[shot.id] = shot
         self.latest = shot
         return shot
@@ -96,8 +98,11 @@ def _issued_number(shot_id: str, issued: int) -> bool:
 def take(api, store: ScreenshotStore, size: str) -> tuple[Shot, bytes]:
     """Capture the primary monitor, register an id, return the PNG at the size's long edge."""
     region = api.primary_monitor()
+    before = api.foreground()
     rgb = api.capture(region)
-    shot = store.register(region, size)
+    # A foreground change mid-capture leaves no window the image is reliably "in front" for.
+    foreground = before if api.foreground() == before else None
+    shot = store.register(region, size, foreground)
     img = PILImage.frombytes("RGB", (shot.phys_w, shot.phys_h), rgb)
     if (shot.img_w, shot.img_h) != (shot.phys_w, shot.phys_h):
         img = img.resize((shot.img_w, shot.img_h), PILImage.Resampling.LANCZOS)

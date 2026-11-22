@@ -69,6 +69,7 @@ class RunState:
         self._last_action: float | None = None
         self._steps = 0
         self.latched = False
+        self.run_id = 0  # increments when a new run starts (the clipboard rule is per run)
 
     def run_active(self) -> bool:
         """True from the first action call until `idle_seconds` after the last one."""
@@ -91,6 +92,7 @@ class RunState:
             return REFUSE_LIMIT
         if not self.run_active():
             self._steps = 0
+            self.run_id += 1
         self._steps += 1
         self._last_action = self._clock()
         if self._steps == self.limit:

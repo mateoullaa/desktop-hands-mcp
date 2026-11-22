@@ -62,6 +62,10 @@ class InputStopped(Exception):
     """The kill hotkey fired or STOPPED was set mid-action. The tool must answer STOPPED."""
 
 
+class FocusLost(Exception):
+    """The target window stopped being the foreground window mid-action."""
+
+
 class InputError(Exception):
     """SendInput inserted fewer events than asked (e.g. blocked by UIPI)."""
 
@@ -137,10 +141,21 @@ def move_events(x: int, y: int, width: int, height: int) -> list[INPUT]:
     return [_mouse(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, nx, ny)]
 
 
+_BUTTONS = {"left": (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
+            "right": (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP)}
+
+
 def button_events(button: str, count: int = 1) -> list[INPUT]:
-    down, up = {"left": (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP),
-                "right": (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP)}[button]
+    down, up = _BUTTONS[button]
     return [_mouse(down), _mouse(up)] * count
+
+
+def button_down(button: str) -> list[INPUT]:
+    return [_mouse(_BUTTONS[button][0])]
+
+
+def button_up(button: str) -> list[INPUT]:
+    return [_mouse(_BUTTONS[button][1])]
 
 
 def wheel_events(notches: int) -> list[INPUT]:
@@ -149,6 +164,25 @@ def wheel_events(notches: int) -> list[INPUT]:
 
 
 # --- sending ------------------------------------------------------------------------------
+
+def _track(held: dict, ev: INPUT) -> None:
+    """Update the held-down map after `ev` was sent."""
+    if ev.type == INPUT_KEYBOARD:
+        k = ev.ki
+        unicode = bool(k.dwFlags & KEYEVENTF_UNICODE)
+        ident = ("u", k.wScan) if unicode else ("vk", k.wVk)
+        if k.dwFlags & KEYEVENTF_KEYUP:
+            held.pop(ident, None)
+        else:
+            held[ident] = _key(k.wVk, k.wScan, k.dwFlags | KEYEVENTF_KEYUP)
+        return
+    flags = ev.mi.dwFlags
+    for down, up in _BUTTONS.values():
+        if flags & down:
+            held[("button", down)] = _mouse(up)
+        if flags & up:
+            held.pop(("button", down), None)
+
 
 class Sender:
     """Sends events one at a time, asking `interrupted()` (the kill switches) before each.
@@ -163,6 +197,8 @@ class Sender:
         self.interrupted = interrupted
         self.expect_move = expect_move
         self.sent = 0
+        self.released = 0
+        self._held: dict[tuple, INPUT] = {}  # key/button held down → the event that releases it
 
     def move(self, x: int, y: int, width: int, height: int) -> None:
         """Absolute move to primary-monitor pixel (x, y), announced to takeover detection first."""
@@ -172,19 +208,55 @@ class Sender:
         self.expect_move(x, y)
         self.send(events)
 
-    def send(self, events: Iterable[INPUT]) -> None:
-        for ev in events:
-            if self.interrupted():
-                raise InputStopped("kill switch")
-            arr = (INPUT * 1)(ev)
-            if self.user32.SendInput(1, arr, ctypes.sizeof(INPUT)) != 1:
-                raise InputError("SendInput was blocked (UIPI or a secure desktop)")
-            self.sent += 1
+    def send(self, events: Iterable[INPUT], still_focused: Callable[[], bool] | None = None
+             ) -> None:
+        """Any failure (kill switch, blocked SendInput, lost focus) first releases every key and
+        button this Sender still holds down, so a stop mid-combo or mid-drag never leaves Ctrl
+        or the mouse button stuck for Mateo. `still_focused`, when given, is checked before
+        every event too."""
+        try:
+            for ev in events:
+                if self.interrupted():
+                    raise InputStopped("kill switch")
+                if still_focused is not None and not still_focused():
+                    raise FocusLost("the target window lost the foreground")
+                arr = (INPUT * 1)(ev)
+                if self.user32.SendInput(1, arr, ctypes.sizeof(INPUT)) != 1:
+                    raise InputError("SendInput was blocked (UIPI or a secure desktop)")
+                self.sent += 1
+                _track(self._held, ev)
+        except BaseException:
+            self.release_held()
+            raise
 
-    def type_text(self, text: str, stopped: Callable[[], bool]) -> None:
-        """Unicode typing in chunks of TYPE_CHUNK characters, checking STOPPED between chunks."""
+    @property
+    def holding(self) -> bool:
+        return bool(self._held)
+
+    def release_held(self) -> None:
+        """Key-up / button-up for everything still held, newest first. Release only, so it skips
+        the kill-switch check on purpose; errors are swallowed (best effort).
+
+        If a mouse button is held (a drag or a click cut short), Esc goes first: it cancels a
+        drag in progress, so the button-up can't drop the dragged thing into whatever window
+        is under the cursor now (Mateo may have moved it onto a terminal)."""
+        held, self._held = list(self._held.values()), {}
+        if any(ev.type == INPUT_MOUSE for ev in held):
+            held = held + vk_press(VK["esc"])[::-1]  # sent reversed: esc down, esc up, then rest
+        for ev in reversed(held):
+            try:
+                self.user32.SendInput(1, (INPUT * 1)(ev), ctypes.sizeof(INPUT))
+                self.released += 1
+            except Exception:
+                pass
+
+    def type_text(self, text: str, stopped: Callable[[], bool],
+                  still_focused: Callable[[], bool] | None = None) -> None:
+        """Unicode typing in chunks of TYPE_CHUNK characters, checking STOPPED between chunks.
+        `still_focused`, when given, is checked before every event: if another window took the
+        foreground (a dialog, a notification), no further character may land there."""
         text = _newlines(text)
         for i in range(0, len(text), TYPE_CHUNK):
             if i and stopped():
                 raise InputStopped("STOPPED")
-            self.send(unicode_events(text[i:i + TYPE_CHUNK]))
+            self.send(unicode_events(text[i:i + TYPE_CHUNK]), still_focused)

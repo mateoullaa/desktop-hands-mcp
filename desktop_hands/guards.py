@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
+from desktop_hands.state import REFUSE_LIMIT, REFUSE_STOPPED, RunState, StopFlag
 
 Check = Callable[..., "str | None"]  # returns a refusal string, or None to pass
 
@@ -37,20 +37,47 @@ class Guards:
         if captures:
             _refuse_if(self.no_capture())
 
-    def action(self, target_window, act: Callable[[], dict]) -> dict:
-        """Rules 1-6 in spec order, then `act()` (rule 7). The first failing rule refuses."""
+    def action(self, target_window, act: Callable, *, validate: Callable | None = None,
+               prepare: Callable | None = None) -> dict:
+        """Rules 1-6 in spec order, then `act()` (rule 7). The first failing rule refuses.
+
+        Optional hooks, for the tool layer:
+        - `validate()` runs after rule 3 and before the step is counted: bad arguments (a key
+          off the allowlist, a stale screenshot_id) refuse without costing a step. Its return
+          value is passed to `prepare` and `act`.
+        - `prepare(ctx)` runs after rule 6 (the window is in front) and before anything is
+          sent: e.g. the point under a click must be on the target window.
+        """
+        ctx = self._rules_1_to_4(validate)
+        step, steps_left = ctx.pop("_counted")
+        _refuse_if(self.target_check(target_window))             # 5
+        _refuse_if(self.focus(target_window))                    # 6
+        if prepare is not None:
+            _refuse_if(prepare(ctx["value"]))
+        self.before_act()
+        result = act(ctx["value"]) if validate is not None else act()   # 7
+        return {"ok": True, "step": step, "steps_left": steps_left, **result}
+
+    def launch(self, act: Callable, *, validate: Callable) -> dict:
+        """`launch_app` (target_window "new"): rules 1-4 only, since there is no window yet to
+        check or focus. The app allowlist is `validate`'s job."""
+        ctx = self._rules_1_to_4(validate)
+        step, steps_left = ctx.pop("_counted")
+        self.before_act()
+        result = act(ctx["value"])
+        return {"ok": True, "step": step, "steps_left": steps_left, **result}
+
+    def _rules_1_to_4(self, validate: Callable | None) -> dict:
         if self.stop.is_set():                                   # 1
             raise Refused(REFUSE_STOPPED)
         _refuse_if(self.settings())                              # 2
-        counted = self.run.count_step()                          # 3 (latched) and 4 (count)
+        if self.run.latched:                                     # 3
+            raise Refused(REFUSE_LIMIT)
+        value = validate() if validate is not None else None    # arguments: no step yet
+        counted = self.run.count_step()                          # 4 (count; re-checks 3)
         if isinstance(counted, str):
             raise Refused(counted)
-        step, steps_left = counted
-        _refuse_if(self.target_check(target_window))             # 5
-        _refuse_if(self.focus(target_window))                    # 6
-        self.before_act()
-        result = act()                                           # 7
-        return {"ok": True, "step": step, "steps_left": steps_left, **result}
+        return {"value": value, "_counted": counted}
 
 
 def _refuse_if(refusal: str | None) -> None:

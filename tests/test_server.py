@@ -15,7 +15,7 @@ from desktop_hands.guards import Guards, not_built_yet
 from desktop_hands.server import build_server
 from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
 from desktop_hands.targets import KnownWindows
-from tests.fakes import FakeWin32, FakeWindow
+from tests.fakes import FakeWin32, FakeWindow, fake_actions
 
 PKG = Path(__file__).resolve().parent.parent / "desktop_hands"
 READ_ONLY_CALLS = [("list_windows", {}), ("wait", {"seconds": 1}), ("screenshot", {})]
@@ -36,7 +36,9 @@ def _server(tmp_path, sleep=None, no_capture=lambda: None):
     refuse = not_built_yet("test")
     guards = Guards(stop, RunState(), settings=refuse, target_check=refuse, focus=refuse,
                     no_capture=no_capture, before_act=shots.invalidate)
-    server = build_server(api, guards, shots, Denylist(api, Config()), KnownWindows(),
+    deny, known = Denylist(api, Config()), KnownWindows()
+    actions, lock, _ = fake_actions(api, guards, shots, deny, known, tmp_path / "logs")
+    server = build_server(api, guards, shots, deny, known, actions=actions, lock=lock,
                           sleep=sleep or FakeSleep())
     return server, stop
 
@@ -57,7 +59,21 @@ def _data(result):
 
 def test_tool_surface(tmp_path):
     names, _ = _call(_server(tmp_path)[0], "list_windows")
-    assert sorted(names) == ["list_windows", "screenshot", "wait"]
+    from desktop_hands import settings_check
+    read_only = ["list_windows", "screenshot", "ui_tree", "wait"]
+    assert sorted(names) == sorted(read_only + list(settings_check.ACTION_TOOLS))
+
+
+def test_every_exposed_action_tool_is_gated_by_ask(tmp_path):
+    """The project settings must gate every action tool the server exposes with `ask`."""
+    from desktop_hands import settings_check
+    root = Path(__file__).resolve().parent.parent
+    perms = settings_check.load_permissions(root / ".claude" / "settings.json")
+    names, _ = _call(_server(tmp_path)[0], "wait", {"seconds": 0})
+    exposed_actions = set(names) - {"list_windows", "screenshot", "ui_tree", "wait"}
+    assert exposed_actions == set(settings_check.ACTION_TOOLS)
+    assert {f"mcp__desktop-hands__{t}" for t in exposed_actions} <= set(perms["ask"])
+    assert not {f"mcp__desktop-hands__{t}" for t in exposed_actions} & set(perms["allow"])
 
 
 @pytest.mark.parametrize("full,size", [(False, (1280, 720)), (True, (1920, 1080))])

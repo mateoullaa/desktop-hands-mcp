@@ -149,9 +149,44 @@ def test_stopped_mid_type_halts_at_the_chunk_boundary():
 def test_hotkey_is_checked_before_every_event():
     user32 = FakeSendInput()
     budget = iter([False] * 5 + [True])
+    sender = fake_sender(user32, lambda: next(budget))
     with pytest.raises(InputStopped):
-        fake_sender(user32, lambda: next(budget)).type_text("abcdef", lambda: False)
-    assert len(user32.events) == 5
+        sender.type_text("abcdef", lambda: False)
+    assert sender.sent == 5  # a, a-up, b, b-up, c: stopped before c-up...
+    assert user32.events[-1][1:4] == (0, ord("c"), si.KEYEVENTF_UNICODE | si.KEYEVENTF_KEYUP)
+    assert len(user32.events) == 6 and not sender.holding  # ...which the release sends
+
+
+def test_stop_mid_combo_releases_the_modifiers():
+    user32 = FakeSendInput()
+    budget = iter([False] * 2 + [True] * 10)  # ctrl down, a down, then STOPPED
+    sender = fake_sender(user32, lambda: next(budget))
+    with pytest.raises(InputStopped):
+        sender.send(combo_events("ctrl+a"))
+    ups = [(e[1], e[3]) for e in user32.events[2:]]
+    assert ups == [(ord("A"), si.KEYEVENTF_KEYUP), (si.VK["ctrl"], si.KEYEVENTF_KEYUP)]
+    assert not sender.holding
+
+
+def test_blocked_sendinput_releases_a_held_button():
+    class BlockAfter(FakeSendInput):
+        def SendInput(self, n, arr, size):
+            super().SendInput(n, arr, size)
+            return 1 if len(self.events) <= 1 else 0  # the 2nd event is blocked
+
+    user32 = BlockAfter()
+    sender = fake_sender(user32)
+    sender.send(si.button_down("left"))
+    with pytest.raises(InputError):
+        sender.move(5, 5, 100, 100)
+    assert user32.events[-1][4] == si.MOUSEEVENTF_LEFTUP and not sender.holding
+
+
+def test_completed_events_hold_nothing():
+    sender = fake_sender(FakeSendInput())
+    sender.send(combo_events("ctrl+shift+tab") + si.button_events("right", 2))
+    sender.type_text("Córdoba\n", lambda: False)
+    assert not sender.holding and sender.released == 0
 
 
 def test_blocked_sendinput_raises():

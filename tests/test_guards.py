@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -126,3 +127,73 @@ def test_not_built_yet_refuses(tmp_path):
 def test_every_check_is_required(tmp_path):
     with pytest.raises(TypeError):
         Guards(StopFlag(tmp_path / "STOPPED"), RunState(), settings=lambda: None)
+
+
+# --- task 9 hooks: validate (no step), prepare (after focus), launch (rules 1-4) -----------
+
+def _hooked(rig, validate_fail=False, prepare_fail=False):
+    def validate():
+        rig.calls.append("validate")
+        if validate_fail:
+            raise Refused("bad argument")
+        return "ctx"
+
+    def prepare(ctx):
+        rig.calls.append(f"prepare:{ctx}")
+        return "point check failed: X" if prepare_fail else None
+
+    def act(ctx):
+        rig.calls.append(f"act:{ctx}")
+        return {}
+
+    return validate, prepare, act
+
+
+def test_hooks_run_in_order(tmp_path):
+    rig = Rig(tmp_path)
+    validate, prepare, act = _hooked(rig)
+    assert rig.guards.action(7, act, validate=validate, prepare=prepare)["step"] == 1
+    assert rig.calls == ["settings", "validate", "target:7", "focus:7", "prepare:ctx",
+                         "before_act", "act:ctx"]
+
+
+def test_validate_refusal_costs_no_step(tmp_path):
+    rig = Rig(tmp_path)
+    validate, prepare, act = _hooked(rig, validate_fail=True)
+    with pytest.raises(Refused, match="bad argument"):
+        rig.guards.action(7, act, validate=validate, prepare=prepare)
+    assert rig.calls == ["settings", "validate"] and rig.run.steps == 0
+
+
+@pytest.mark.parametrize("fail,refusal", [("stopped", REFUSE_STOPPED),
+                                          ("settings", "settings check failed: X"),
+                                          ("latched", REFUSE_LIMIT)])
+def test_rules_1_to_3_come_before_validate(tmp_path, fail, refusal):
+    rig = Rig(tmp_path, {fail})
+    validate, prepare, act = _hooked(rig)
+    with pytest.raises(Refused) as exc:
+        rig.guards.action(7, act, validate=validate, prepare=prepare)
+    assert str(exc.value) == refusal and "validate" not in rig.calls
+
+
+def test_prepare_refusal_counts_a_step_and_sends_nothing(tmp_path):
+    rig = Rig(tmp_path)
+    validate, prepare, act = _hooked(rig, prepare_fail=True)
+    with pytest.raises(Refused, match="point check failed"):
+        rig.guards.action(7, act, validate=validate, prepare=prepare)
+    assert rig.calls[-1] == "prepare:ctx" and rig.run.steps == 1
+
+
+def test_launch_skips_the_target_rules(tmp_path):
+    rig = Rig(tmp_path, {"target", "focus"})  # would refuse, but launch has no window yet
+    validate, _, act = _hooked(rig)
+    assert rig.guards.launch(act, validate=validate)["step"] == 1
+    assert rig.calls == ["settings", "validate", "before_act", "act:ctx"]
+
+
+def test_launch_keeps_rules_1_to_4(tmp_path):
+    rig = Rig(tmp_path, {"latched"})
+    validate, _, act = _hooked(rig)
+    with pytest.raises(Refused, match=re.escape(REFUSE_LIMIT)):
+        rig.guards.launch(act, validate=validate)
+    assert "act:ctx" not in rig.calls

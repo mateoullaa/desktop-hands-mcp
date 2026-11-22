@@ -24,6 +24,7 @@ class FakeWindow:
     integrity: int | None = 0x2000  # Medium; None = unreadable
     exists: bool = True
     takes_focus: bool = True        # False: SetForegroundWindow is ignored (foreground lock)
+    owner: int | None = None        # GA_ROOTOWNER (None: the window owns itself)
 
     def __post_init__(self) -> None:
         if self.pid is None:
@@ -49,9 +50,43 @@ class FakeWin32:
         self.calls: list[str] = []               # focus calls, in order
         self.cursor = FakeCursor()
         self.hotkey = FakeHotkeyApi()
+        self.at: dict[tuple[int, int], int | None] = {}  # window_at overrides by point
+        self.clip_seq = 1
+        self.clip_text: str | None = None
+        self.clip_reads: list[int] = []
+        self.clip_owner: int | None = None
+        self.on_copy = None        # called by tests' SendInput fakes when ctrl+c lands
+        self.launched: list[str] = []
+        self.on_launch = None      # callable(exe): e.g. add a window
 
     def cursor_pos(self): return self.cursor()
     def hotkey_api(self): return self.hotkey
+
+    def add_window(self, w: FakeWindow, top: bool = True) -> None:
+        self._w[w.hwnd] = w
+        self._order.insert(0 if top else len(self._order), w.hwnd)
+
+    def window_at(self, x, y):
+        """Topmost visible, non-minimized window whose rect holds (x, y), unless overridden."""
+        if (x, y) in self.at:
+            return self.at[(x, y)]
+        for h in self._order:
+            w = self._w[h]
+            r = w.rect
+            if w.visible and not w.minimized and r.left <= x < r.right and r.top <= y < r.bottom:
+                return h
+        return None
+
+    def clipboard_sequence(self): return self.clip_seq
+    def clipboard_owner(self): return self.clip_owner
+    def clipboard_text(self, max_chars):
+        self.clip_reads.append(max_chars)
+        return None if self.clip_text is None else self.clip_text[:max_chars]
+
+    def launch(self, exe):
+        self.launched.append(exe)
+        if self.on_launch:
+            self.on_launch(exe)
 
     def explorer_locations(self):
         return None if self.shell_fails else self.explorer
@@ -76,6 +111,7 @@ class FakeWin32:
         return next(w.process for w in self._w.values() if w.pid == pid)
     def rect(self, h): return self._w[h].rect
     def foreground(self): return self._fg
+    def root_owner(self, h): return self._w[h].owner or h
 
     # --- focus and integrity ---
     def _log(self, entry: str) -> None:
@@ -176,3 +212,101 @@ def fake_sender(user32, interrupted=lambda: False):
     from desktop_hands.sendinput import Sender
 
     return Sender(user32, interrupted=interrupted, expect_move=lambda x, y: None)
+
+
+def fake_actions(api, guards, shots, denylist, known, log_root, user32=None, uia=None,
+                 elements=None):
+    """Actions over fakes (no sleeping, no real input). Returns (actions, lock, user32)."""
+    import threading
+
+    from desktop_hands.actionlog import ActionLog
+    from desktop_hands.actions import Actions
+    from desktop_hands.uitree import ElementStore
+
+    user32 = user32 if user32 is not None else FakeSendInput()
+    lock = threading.Lock()
+    actions = Actions(api, guards, shots, fake_sender(user32), denylist, known,
+                      ActionLog(log_root), uia=uia if uia is not None else FakeUia(),
+                      elements=elements if elements is not None else ElementStore(),
+                      lock=lock, sleep=lambda s: None, settle=0)
+    return actions, lock, user32
+
+
+@dataclass
+class FakeNode:
+    """A UIA element for FakeUia. `rect` in physical pixels."""
+    rid: tuple
+    ctype: str = "ButtonControl"
+    name: str = ""
+    rect: Rect = field(default_factory=lambda: Rect(10, 10, 50, 30))
+    offscreen: bool = False
+    password: bool = False
+    value: str | None = None
+    children: list = field(default_factory=list)
+
+
+class FakeUia:
+    """uia.UiaBackend over FakeNode trees (hwnd -> root). Same walk contract, no COM.
+    `value_reads` records which nodes had their value read (password nodes must never)."""
+
+    def __init__(self, trees: dict | None = None) -> None:
+        self.trees = trees or {}
+        self.fail = False
+        self.walks = 0
+        self.value_reads: list[tuple] = []
+        self.at: dict[tuple[int, int], list[tuple]] = {}  # ancestry_at overrides
+
+    def walk(self, hwnd, max_depth, visit, seconds, visit_cap=5000, cancel=None):
+        from desktop_hands.uitree import RawNode
+
+        self.walks += 1
+        if self.fail:
+            raise RuntimeError("COM error")
+        root = self.trees.get(hwnd)
+        if root is None:
+            raise RuntimeError("no UIA element for that window")
+        stack, count = [(root, 0)], 0
+        while stack:
+            if count >= visit_cap or (cancel is not None and cancel.is_set()):
+                return False
+            node, depth = stack.pop()
+            count += 1
+
+            def value(node=node):
+                self.value_reads.append(node.rid)
+                return node.value
+
+            raw = RawNode(node.rid, node.ctype, node.name, node.rect, node.offscreen,
+                          node.password, depth, depth >= max_depth and bool(node.children),
+                          value)
+            if not visit(raw):
+                return False
+            if depth < max_depth:
+                stack.extend((c, depth + 1) for c in reversed(node.children))
+        return True
+
+    def hit_at(self, x, y):
+        """Hit-testing like uia.UiaBackend.hit_at: the deepest on-screen node holding (x, y) in
+        the first tree that holds the point (unless overridden in `at`)."""
+        if self.fail:
+            raise RuntimeError("COM error")
+        if (x, y) in self.at:
+            return self.at[(x, y)]
+
+        def inside(n):
+            r = n.rect
+            return not n.offscreen and r.left <= x < r.right and r.top <= y < r.bottom
+
+        for root in self.trees.values():
+            if not inside(root):
+                continue
+            chain, node = [root], root
+            while True:
+                nxt = next((c for c in reversed(node.children) if inside(c)), None)
+                if nxt is None:
+                    break
+                chain.append(nxt)
+                node = nxt
+            return {"chain": [n.rid for n in reversed(chain)], "type": node.ctype,
+                    "rect": node.rect}
+        return {"chain": [], "type": "", "rect": None}

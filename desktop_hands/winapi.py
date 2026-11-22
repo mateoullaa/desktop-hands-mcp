@@ -9,6 +9,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.wintypes as wt
 import os
+import time
 from dataclasses import dataclass
 
 # (DPI_AWARENESS_CONTEXT)-4
@@ -22,6 +23,9 @@ SM_CYSCREEN = 1
 SW_RESTORE = 9
 TOKEN_QUERY = 0x0008
 TOKEN_INTEGRITY_LEVEL = 25  # TOKEN_INFORMATION_CLASS.TokenIntegrityLevel
+GA_ROOT = 2
+GA_ROOTOWNER = 3
+CF_UNICODETEXT = 13
 
 
 class _SID_AND_ATTRIBUTES(ctypes.Structure):
@@ -102,6 +106,20 @@ def load_user32():
     user32.GetMessageW.restype = ctypes.c_int  # BOOL in the header, but it returns -1 on error
     user32.PostThreadMessageW.argtypes = [wt.DWORD, wt.UINT, wt.WPARAM, wt.LPARAM]
     user32.PostThreadMessageW.restype = wt.BOOL
+    user32.WindowFromPoint.argtypes = [wt.POINT]
+    user32.WindowFromPoint.restype = wt.HWND
+    user32.GetAncestor.argtypes = [wt.HWND, wt.UINT]
+    user32.GetAncestor.restype = wt.HWND
+    user32.GetClipboardSequenceNumber.argtypes = []
+    user32.GetClipboardSequenceNumber.restype = wt.DWORD
+    user32.GetClipboardOwner.argtypes = []
+    user32.GetClipboardOwner.restype = wt.HWND
+    user32.OpenClipboard.argtypes = [wt.HWND]
+    user32.OpenClipboard.restype = wt.BOOL
+    user32.CloseClipboard.argtypes = []
+    user32.CloseClipboard.restype = wt.BOOL
+    user32.GetClipboardData.argtypes = [wt.UINT]
+    user32.GetClipboardData.restype = wt.HANDLE
     from desktop_hands.sendinput import INPUT
 
     user32.SendInput.argtypes = [wt.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
@@ -110,6 +128,42 @@ def load_user32():
 
 
 _ENUM_PROC = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+
+APP_PATHS_KEY = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths"
+
+
+def _registered_app_path(exe: str) -> str | None:
+    """The App Paths registration for `exe` (HKLM, then HKCU). Read-only."""
+    import winreg
+
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, rf"{APP_PATHS_KEY}\{exe}") as key:
+                value, _ = winreg.QueryValueEx(key, "")
+        except OSError:
+            continue
+        if isinstance(value, str) and value.strip():
+            return os.path.expandvars(value.strip().strip('"'))
+    return None
+
+
+def resolve_app(exe: str, environ=os.environ,
+                registered=_registered_app_path) -> str | None:
+    """Absolute path of an allowlisted app, or None. Notepad from %SystemRoot%\\System32, Edge
+    from its App Paths registration. The path must be absolute and exist."""
+    if exe == "notepad.exe":
+        root = environ.get("SystemRoot") or environ.get("windir")
+        path = os.path.join(root, "System32", "notepad.exe") if root else None
+    elif exe == "msedge.exe":
+        path = registered(exe)
+    else:
+        return None
+    # The basename must match too: an HKCU App Paths entry is user-writable and could point at
+    # any existing file.
+    if (path and os.path.isabs(path) and os.path.isfile(path)
+            and os.path.basename(path).lower() == exe):
+        return path
+    return None
 
 
 @dataclass(frozen=True)
@@ -137,6 +191,12 @@ class Win32:
         self.kernel32.GetCurrentThreadId.restype = wt.DWORD
         self.kernel32.GetCurrentProcess.argtypes = []
         self.kernel32.GetCurrentProcess.restype = wt.HANDLE
+        self.kernel32.GlobalLock.argtypes = [wt.HGLOBAL]
+        self.kernel32.GlobalLock.restype = ctypes.c_void_p
+        self.kernel32.GlobalUnlock.argtypes = [wt.HGLOBAL]
+        self.kernel32.GlobalUnlock.restype = wt.BOOL
+        self.kernel32.GlobalSize.argtypes = [wt.HGLOBAL]
+        self.kernel32.GlobalSize.restype = ctypes.c_size_t
         self.advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
         self.advapi32.OpenProcessToken.argtypes = [wt.HANDLE, wt.DWORD, ctypes.POINTER(wt.HANDLE)]
         self.advapi32.OpenProcessToken.restype = wt.BOOL
@@ -307,6 +367,58 @@ class Win32:
             return out
         except Exception:  # COM errors come in many types; any of them means "can't tell"
             return None
+
+    def window_at(self, x: int, y: int) -> int | None:
+        """Top-level (root) window under physical pixel (x, y), or None."""
+        hwnd = self.user32.WindowFromPoint(wt.POINT(x, y))
+        if not hwnd:
+            return None
+        return self.user32.GetAncestor(hwnd, GA_ROOT) or None
+
+    def clipboard_sequence(self) -> int:
+        return int(self.user32.GetClipboardSequenceNumber())
+
+    def clipboard_owner(self) -> int | None:
+        """The window that owns the clipboard (set by the app that copied), or None."""
+        return self.user32.GetClipboardOwner() or None
+
+    def root_owner(self, hwnd: int) -> int | None:
+        """GA_ROOTOWNER: the top of the owner chain (a menu's or dropdown's app window)."""
+        return self.user32.GetAncestor(hwnd, GA_ROOTOWNER) or None
+
+    def clipboard_text(self, max_chars: int) -> str | None:
+        """CF_UNICODETEXT, at most `max_chars` characters (never the whole of a huge clipboard),
+        or None if the clipboard has no text or can't be opened."""
+        for _ in range(5):  # another app may hold the clipboard open for a moment
+            if self.user32.OpenClipboard(None):
+                break
+            time.sleep(0.05)
+        else:
+            return None
+        try:
+            handle = self.user32.GetClipboardData(CF_UNICODETEXT)
+            if not handle:
+                return None
+            ptr = self.kernel32.GlobalLock(handle)
+            if not ptr:
+                return None
+            try:
+                # Bound the read by the block size and by max_chars.
+                units = min(self.kernel32.GlobalSize(handle) // 2, max_chars)
+                return ctypes.wstring_at(ptr, units).split(chr(0), 1)[0]
+            finally:
+                self.kernel32.GlobalUnlock(handle)
+        finally:
+            self.user32.CloseClipboard()
+
+    def launch(self, exe: str) -> None:
+        """Start an allowlisted app by its absolute path, with no arguments. Never by bare name:
+        ShellExecute would look in the working directory first. Raises FileNotFoundError when
+        the path can't be resolved. Only actions.APPS values reach here."""
+        path = resolve_app(exe)
+        if path is None:
+            raise FileNotFoundError(exe)
+        os.startfile(path)
 
     def hotkey_api(self) -> "HotkeyApi":
         return HotkeyApi(self.user32, self.kernel32)

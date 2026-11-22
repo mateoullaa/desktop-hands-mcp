@@ -23,3 +23,41 @@ Format:
 - How to avoid it next time: in any fail-closed parser, never use `or <default>` on untrusted
   data. Type-check, then default only on an explicit `None`/missing key. Test with empty values
   of the wrong type (`[]`, `""`, `0`), not only with garbage.
+
+## 2026-11-22 — Coordinates outlive the window arrangement they were read from
+- What failed: the task 9 review found that a click could use a screenshot taken while another
+  window was in front; rule 6 then raised the target, so the pixel hit something never seen.
+- Root cause: screenshot ids were invalidated only by actions, not by the focus change that
+  rule 6 itself makes.
+- Fix: each Shot records the foreground at capture; coordinate tools refuse when it isn't
+  `target_window` (a change during the capture matches no window).
+- How to avoid it next time: when a guard can change the state an argument was derived from
+  (focus, z-order, scroll), tie the argument to that state and check it, not only its age.
+
+## 2026-11-22 — Validate that input can be encoded, not only its characters
+- What failed: a lone surrogate (valid in JSON) passed `type` validation, then crashed
+  mid-type and crashed the action log write.
+- Root cause: the checks looked at code points (control chars) but never tried the encodings the
+  code later uses (UTF-16 for SendInput, UTF-8 for the log).
+- Fix: `text.encode("utf-16-le")` in validation; the log serializes with `backslashreplace`
+  before writing anything and catches every exception.
+- How to avoid it next time: validate untrusted strings by encoding them the way they'll be
+  used, and test with `chr(0xD800)`.
+
+## 2026-11-22 — Measure a new safety check on real data before trusting it
+- What failed: the task 10 review's "element at its own centre" check, implemented as a strict
+  runtime-id match, accepted only 3 of 10 visible buttons on a real window (read-only probe).
+- Root cause: UIA hit-testing often stops at a container, and some apps expose one control
+  under two runtime ids. Fakes modelled the ideal provider.
+- Fix: also accept the same element via another provider (type + rect) and any recorded
+  ancestor; anything else still refuses, with a screenshot `click` as the fallback.
+- How to avoid it next time: for any check that depends on how a real app behaves, run a
+  read-only count on a real window before committing, and model the quirks in the fakes.
+
+## 2026-11-22 — Tooling: write Python files with the Write/Edit tools, not shell heredocs
+- What failed: a `"\\0"` inside a bash heredoc reached the file as a real NUL byte; a long
+  heredoc lost its terminator; `Path.write_text` turned LF files into CRLF on Windows.
+- Root cause: shell and tool-layer escaping, and Windows newline translation.
+- Fix: patch scripts go through the Write tool; byte-level edits use `read_bytes`/`write_bytes`.
+- How to avoid it next time: never generate source code through a heredoc; check
+  `python -c "compile(open(f).read(), f, 'exec')"` after any scripted edit.
