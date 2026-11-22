@@ -21,7 +21,7 @@ from desktop_hands.server import build_server
 from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
 from desktop_hands.targets import KnownWindows, make_focus, make_target_check
 from desktop_hands.winapi import Rect
-from tests.fakes import FakeSendInput, FakeWin32, FakeWindow, fake_actions
+from tests.fakes import FakeNode, FakeSendInput, FakeWin32, FakeWindow, fake_actions
 from tests.test_state import FakeClock
 
 NOTEPAD, CODE, EDGE = 1, 2, 3
@@ -476,6 +476,90 @@ def test_launch_app_refusals_cost_no_step(rig, window, app, match):
     with pytest.raises(Refused, match=match):
         rig.actions.launch_app(window, "app", app)
     assert rig.api.launched == [] and rig.run.steps == 0
+
+
+NEW_NOTEPAD = 4
+
+
+def notepad_tree(*tabs_text, editor_type="DocumentControl", password=False,
+                 offscreen=False):
+    """A Notepad-like UIA tree: one tab item per entry, and one editor showing the first
+    entry's text (None = an unreadable value)."""
+    tabs = [FakeNode((10, i), "TabItemControl", f"tab {i}") for i in range(len(tabs_text))]
+    editor = FakeNode((20,), editor_type, "Text editor", Rect(0, 100, 1920, 1000),
+                      offscreen=offscreen, password=password,
+                      value=tabs_text[0] if tabs_text else "")
+    return FakeNode((1,), "WindowControl", "Notepad", Rect(0, 0, 1920, 1080),
+                    children=[FakeNode((2,), "TabControl", "", children=tabs), editor])
+
+
+def launch_notepad(rig, tree):
+    def on_launch(exe):
+        rig.api.add_window(FakeWindow(NEW_NOTEPAD, title="Untitled - Notepad",
+                                      process="Notepad.exe", class_name="Notepad"))
+
+    rig.api.on_launch = on_launch
+    if tree is not None:
+        rig.actions.uia.trees[NEW_NOTEPAD] = tree
+    rig.actions.known = KnownWindows()
+    return rig.actions.launch_app("new", "Notepad", "notepad")
+
+
+@pytest.mark.parametrize("tree", [notepad_tree(""), notepad_tree("  \r\n"),
+                                  notepad_tree("", editor_type="EditControl")])
+def test_launch_app_notepad_accepts_one_empty_document(rig, tree):
+    result, png = launch_notepad(rig, tree)
+    assert result["window"]["id"] == NEW_NOTEPAD and png is not None
+    assert rig.actions.known.refusal(rig.api, NEW_NOTEPAD) is None
+
+
+@pytest.mark.parametrize("tree", [notepad_tree("a secret"), notepad_tree("", ""),
+                                  notepad_tree("", password=True)])
+def test_launch_app_notepad_refuses_existing_content(rig, tree):
+    with pytest.raises(Refused, match="existing content"):
+        launch_notepad(rig, tree)
+    entry = rig.log_entries()[-1]
+    assert entry["outcome"] == "refused" and "result" not in entry
+    assert not list(rig.logs.rglob("*.png"))  # no image of the old file, not even in the log
+    assert rig.actions.known.refusal(rig.api, NEW_NOTEPAD) is not None  # id never handed out
+    assert rig.run.steps == 1  # the launch happened, so the step counts
+
+
+@pytest.mark.parametrize("tree", [None, notepad_tree(None), notepad_tree("", offscreen=True),
+                                  FakeNode((1,), "WindowControl", "Notepad")])
+def test_launch_app_notepad_fails_closed_when_it_cant_confirm(rig, tree):
+    with pytest.raises(Refused, match="couldn't confirm"):
+        launch_notepad(rig, tree)
+    assert not list(rig.logs.rglob("*.png"))
+
+
+def test_launch_app_notepad_refuses_content_that_loads_late(rig):
+    """The window appears blank, then the restored tab fills in: the second check must see it."""
+    tree = notepad_tree("")
+    walks = rig.actions.uia.walk
+
+    def walk(*a, **k):
+        if rig.actions.uia.walks >= 1:
+            tree.children[1].value = "restored text"
+        return walks(*a, **k)
+
+    rig.actions.uia.walk = walk
+    with pytest.raises(Refused, match="existing content"):
+        launch_notepad(rig, tree)
+
+
+def test_launch_app_notepad_check_survives_a_uia_error(rig):
+    rig.actions.uia.fail = True
+    with pytest.raises(Refused, match="couldn't confirm"):
+        launch_notepad(rig, notepad_tree(""))
+
+
+def test_launch_app_edge_skips_the_notepad_check(rig):
+    rig.api.on_launch = lambda exe: rig.api.add_window(
+        FakeWindow(EDGE, title="New tab - Edge", process="msedge.exe"))
+    rig.actions.known = KnownWindows()
+    rig.actions.launch_app("new", "Edge", "edge")
+    assert rig.actions.uia.walks == 0
 
 
 def test_launch_app_is_blocked_by_stopped(rig):

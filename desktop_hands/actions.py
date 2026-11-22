@@ -58,6 +58,13 @@ REFUSE_NOT_IN_FRONT = ("screenshot_id was taken while target_window was not in f
                        "focus on target_window, then use the image it returns")
 REFUSE_NO_COPY = "read_clipboard: no ctrl+c or ctrl+x by the agent in this run"
 REFUSE_CLIP_CHANGED = "read_clipboard: the clipboard changed since the agent's copy"
+REFUSE_NOTEPAD_CONTENT = ("launch_app: Notepad opened with existing content (a restored session "
+                          "or file). Don't touch that window: ask Mateo to close it and set "
+                          "Notepad to start a new session")
+REFUSE_NOTEPAD_UNKNOWN = ("launch_app: couldn't confirm that Notepad opened an empty document. "
+                          "Don't touch that window: ask Mateo to check it")
+BLANK_POLLS = 12          # editor checks after a Notepad launch, LAUNCH_POLL apart
+BLANK_NEEDED = 2          # consecutive blank results before the window counts as empty
 
 
 def canonical_combo(combo) -> str | None:
@@ -394,6 +401,10 @@ class Actions:
                 self.sleep(LAUNCH_POLL)
                 for row in windows.list_windows(self.api, self.denylist):
                     if (row["process"] or "").lower() == exe and row["id"] not in before:
+                        if app == "notepad":
+                            # Before the window is known and before any image: a restored
+                            # session would show an old file (it did, 2026-11-22).
+                            self._require_blank_notepad(row["id"])
                         self.known.record(row["id"], row["pid"])
                         return {"note": f"launched {app}",
                                 "window": {k: row[k] for k in
@@ -403,6 +414,26 @@ class Actions:
 
         return self._run("launch_app", target_window, target, {"app": app}, act,
                          validate=validate, launch=True)
+
+    def _require_blank_notepad(self, hwnd: int) -> None:
+        """Refuse unless the new Notepad window shows one empty document, confirmed by
+        BLANK_NEEDED consecutive checks (a restored tab may load a moment after the window
+        appears). Text, a second tab, or no confirmation within BLANK_POLLS checks refuses:
+        fail closed. Raising Refused here means no image is taken and the id is not recorded."""
+        blanks = 0
+        for _ in range(BLANK_POLLS):  # bounded by count, not clock
+            self.sleep(LAUNCH_POLL)
+            try:
+                state = uitree.editor_state(self.uia, hwnd)
+            except Exception as exc:
+                log.warning("notepad blank check failed: %s", type(exc).__name__)
+                state = uitree.UNKNOWN
+            if state == uitree.CONTENT:
+                raise Refused(REFUSE_NOTEPAD_CONTENT)
+            blanks = blanks + 1 if state == uitree.BLANK else 0
+            if blanks >= BLANK_NEEDED:
+                return
+        raise Refused(REFUSE_NOTEPAD_UNKNOWN)
 
     def click_element(self, target_window, target, element_id):
         """Click the centre of an element from the latest ui_tree of target_window, after

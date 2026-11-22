@@ -61,13 +61,17 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
 - During a run, approve prompts **with the keyboard only**: any mouse movement trips STOPPED.
 - Close password managers and confidential windows before a run.
 - Kill hotkey: **Ctrl+Alt+Shift+K**. Only Mateo resets: he deletes `~/.desktop-hands/STOPPED`, or
-  runs `/mcp` reconnect for the step limit. Claude never resets either, by tool or by shell.
+  runs `/mcp` reconnect for the step limit. Claude never resets either, by tool or by shell. A
+  server that latched STOPPED itself also holds it in memory: delete the file **and** `/mcp`
+  reconnect.
+- Notepad's startup setting must be "start a new session": `launch_app` refuses a Notepad window
+  that opens with old content.
 - Demo: `/demo` (`.claude/commands/demo.md`).
 
 ## Skills, agents, MCP: on demand only
 
 - MCP know-how: the global skill `anthropic-skills:mcp-builder`.
-- Local catalog (Claude-Plugins), resolved on the PC as
+- Local catalog (Claude-Plugins), resolved on the notebook as
   `<local path>`. On another machine, re-resolve in this
   order, first hit wins, never guess: `$CLAUDE_PLUGINS_DIR`; the first ancestor holding
   `<catalog dir>`; `<local path>`;
@@ -87,5 +91,5 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
 - No Stop hook: commit by hand, one `task N: ...` commit per task that passes the Reviewer.
 - At the end of every session: propose `git push origin main` (private remote) and run it only with
   Mateo's OK.
-- Two machines (one Windows user each). Venv:
+- Two machines: the notebook and the desktop PC. Venv:
   `%USERPROFILE%\.venvs\desktop-hands-mcp`, outside OneDrive, one per machine.

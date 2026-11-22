@@ -84,6 +84,11 @@ Each of these only adds refusals to the rules above.
   window yet). It starts apps by absolute path only: Notepad from `%SystemRoot%\System32`, and
   Edge from its App Paths entry, which must end in `msedge.exe`. It waits up to 10 s for a new
   window of that app and returns its id.
+- **A new Notepad window must be empty (Mateo, 2026-11-22).** Windows 11 Notepad can restore
+  an old session. Before the id is handed out and before any image is taken, UIA must show at
+  most one tab and an on-screen editor holding only whitespace, in two consecutive checks
+  within about 3 s. Text, a second tab, or no confirmation means `launch_app` refuses with no
+  image, and the window stays unknown to the action tools.
 - Action and capture calls share one lock and never run concurrently.
 
 **Coordinates**

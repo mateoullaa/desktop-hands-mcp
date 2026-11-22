@@ -16,7 +16,7 @@ Owned by the Planner. A task is done when its `task N: ...` commit exists (no `P
 | 9 | **Action tools:** click family, drag, scroll, `type`, `key` (allowlist), `focus`, `launch_app`, `read_clipboard`, post-action small image, action log | Unit tests for the tool layer: the allowlist refuses `win`, `alt+tab` and others; the clipboard sequence rule; the log omits the image under NO-CAPTURE |
 | 10 | **`ui_tree` + `click_element`:** limits, ids, staleness, NO-CAPTURE refusal | Unit tests on a fake tree: truncation flag, an id invalidated after an action, a moved element refused |
 | 11 | **Permission verification** | **Live:** does `ask` still prompt in auto mode (record in `CLAUDE.md`); a mid-session "don't ask again" makes the next call refuse |
-| 12 | **E2E** | **Live:** `/demo` passes 3 of 3 runs within 40 steps; `.mcp.json` expansion verified on the notebook |
+| 12 | **E2E** | **Live:** `/demo` passes 3 of 3 runs within 40 steps; `.mcp.json` expansion verified on the other machine, the desktop PC |
 
 ## Carried into task 8 (status at 2026-11-21, after task 7)
 
@@ -60,7 +60,10 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
    Check too that Edge's `ctrl+c` is recorded (the clipboard owner must be Edge's process).
 4. Task 11: does `ask` still prompt in auto mode (record the answer in `CLAUDE.md`); a mid-session
    "don't ask again" makes the next call refuse (the settings check).
-5. Task 12: `/demo` 3 of 3 within 40 steps; `.mcp.json` expansion on the notebook.
+5. Task 12: `/demo` 3 of 3 within 40 steps; `.mcp.json` expansion on the desktop PC.
+
+Machine names (Mateo, 2026-11-22): the notebook and the desktop PC are the two machines.
+Earlier entries that say "PC" mean the notebook.
 
 ## Proposed spec additions (task 9; already in code, refusals only)
 

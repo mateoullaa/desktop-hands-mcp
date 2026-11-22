@@ -54,6 +54,18 @@ Format:
 - How to avoid it next time: for any check that depends on how a real app behaves, run a
   read-only count on a real window before committing, and model the quirks in the fakes.
 
+## 2026-11-22 — A "new" app window can open with old content
+- What failed: in the first live run, `launch_app` notepad returned a window showing a file
+  restored from a previous session, and the post-action image captured its text (a secret).
+  The next planned steps (`type`, `ctrl+a`, `ctrl+c`) would have edited and copied it.
+- Root cause: Windows 11 Notepad restores the previous session's tabs on start. The spec and
+  the fakes assumed a launched app opens empty.
+- Fix: run stopped; both copies of the image deleted with Mateo's OK; Notepad set to start a new
+  session. Code (approved): `launch_app` notepad refuses unless UIA shows one empty document in
+  two consecutive checks, before the id is recorded and before any image.
+- How to avoid it next time: never assume an app's starting state. Check it (empty document,
+  known page) before capturing or acting, and model restore-on-start in the fakes.
+
 ## 2026-11-22 — Tooling: write Python files with the Write/Edit tools, not shell heredocs
 - What failed: a `"\\0"` inside a bash heredoc reached the file as a real NUL byte; a long
   heredoc lost its terminator; `Path.write_text` turned LF files into CRLF on Windows.

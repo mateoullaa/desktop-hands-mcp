@@ -241,6 +241,47 @@ def at_centre(backend, el: Element) -> bool:
     return bool(hit["chain"]) and hit["chain"][0] in el.ancestors
 
 
+EDITOR_TYPES = frozenset({"DocumentControl", "EditControl"})
+BLANK, CONTENT, UNKNOWN = "blank", "content", "unknown"
+
+
+def editor_state(backend, hwnd: int) -> str:
+    """launch_app notepad: is the new window an empty document? Windows 11 Notepad restores the
+    previous session's tabs, so a "new" window can open showing an old file (2026-11-22).
+
+    CONTENT: more than one tab, or an on-screen editor holding text, or a password editor.
+    BLANK: the walk finished, found at most one tab and at least one on-screen editor, and every
+    editor's value reads as whitespace only. UNKNOWN: anything else (no editor yet, an unreadable
+    value, a cut walk). Values are read inside `visit`, on the backend's UIA thread."""
+    seen = {"tabs": 0, "editors": 0, "content": False, "unreadable": False}
+
+    def visit(raw: RawNode) -> bool:
+        if raw.control_type == "TabItemControl":
+            seen["tabs"] += 1
+            if seen["tabs"] > 1:
+                seen["content"] = True
+                return False
+        elif raw.control_type in EDITOR_TYPES and not raw.offscreen and not _empty(raw.rect):
+            seen["editors"] += 1
+            if raw.password:
+                seen["content"] = True
+                return False
+            value = raw.value()
+            if not isinstance(value, str):
+                seen["unreadable"] = True
+            elif value.strip():
+                seen["content"] = True
+                return False
+        return True
+
+    completed = backend.walk(hwnd, FIND_DEPTH, visit, WALK_SECONDS, visit_cap=VISIT_CAP)
+    if seen["content"]:
+        return CONTENT
+    if completed and seen["editors"] and not seen["unreadable"]:
+        return BLANK
+    return UNKNOWN
+
+
 def moved(a: Rect, b: Rect) -> bool:
     return any(abs(x - y) > MOVE_TOLERANCE_PX
                for x, y in ((a.left, b.left), (a.top, b.top), (a.right, b.right),
