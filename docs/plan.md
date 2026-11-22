@@ -62,9 +62,11 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
    "don't ask again" makes the next call refuse (the settings check).
 5. Task 12: `/demo` 3 of 3 within 40 steps; `.mcp.json` expansion on the notebook.
 
-## Proposed spec additions (task 9, waiting for Mateo's OK; already in code, refusals only)
+## Proposed spec additions (task 9; already in code, refusals only)
 
-`docs/spec-safety.md` is unchanged until Mateo approves. The code already does all of this:
+**2026-11-22:** Mateo approved all 22 rules and they are now in `docs/spec-safety.md`. Rules 3
+and 10 are the explicit exception under "Kill switches fail closed"; the rest are under
+"Action-tool rules", with 2 merged into 9. History:
 
 1. **Point on target:** after focus, the window under a click, a drag end or a scroll point must be
    `target_window`, or a popup of the same process that is not NO-INPUT. Otherwise refuse, with

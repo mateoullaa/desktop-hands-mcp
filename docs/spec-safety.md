@@ -43,6 +43,11 @@ integrity, or if the level can't be read. It also refuses on a settings match or
   - A hotkey or takeover thread that dies (outside a clean shutdown) writes STOPPED.
   - A cursor position that can't be read during a run (UAC prompt, lock screen) writes STOPPED.
   - No input event is sent while either kill switch is not running.
+  - **The only exception: releasing what is held (Mateo, 2026-11-22).** An action cut short by a
+    kill switch, a blocked `SendInput` or lost focus sends key-up and button-up for everything it
+    still holds, newest first, so Ctrl or a mouse button is never left down. If a mouse button is
+    held, one Esc press goes first, so an interrupted drag is cancelled instead of dropped into
+    whatever window is now under the cursor. Nothing else is sent.
 
 ## Input integrity
 
@@ -65,6 +70,59 @@ integrity, or if the level can't be read. It also refuses on a settings match or
 - **Clipboard:** after the agent's own `ctrl+c`/`ctrl+x` in a run, record
   `GetClipboardSequenceNumber`. `read_clipboard` returns text only (max 2,000 characters) and
   refuses if nothing was recorded in this run or the number has changed since.
+
+## Action-tool rules (Mateo, 2026-11-22)
+
+Each of these only adds refusals to the rules above.
+
+**Arguments, launch, concurrency**
+- Arguments are validated before rule 1, so a bad argument refuses without counting a step.
+  `type`: at most 1,000 characters, no control characters except newline and tab, and the text
+  must encode as UTF-16 (a lone surrogate refuses). `scroll`: 1–10 notches, `up`/`down` only.
+  `target`: required, at most 200 characters.
+- `launch_app` checks that both kill switches are running, then runs rules 1–4 only (there is no
+  window yet). It starts apps by absolute path only: Notepad from `%SystemRoot%\System32`, and
+  Edge from its App Paths entry, which must end in `msedge.exe`. It waits up to 10 s for a new
+  window of that app and returns its id.
+- Action and capture calls share one lock and never run concurrently.
+
+**Coordinates**
+- A click, drag or scroll refuses a `screenshot_id` taken while `target_window` was not the
+  foreground (focus could raise the window and change what is under the pixel), and no step is
+  counted. If the foreground changes during the capture, the image matches no window. `focus`
+  returns a usable image.
+- After focus, the window under a click point, a drag end or a scroll point must be
+  `target_window`. A popup of the same process also passes, but only if it is not NO-INPUT and
+  `target_window` owns it (`GA_ROOTOWNER`) or it is not an ordinary app window. A second window
+  of the same app does not pass. Anything else refuses, with no input sent.
+
+**Typing**
+- `type` checks that `target_window` is still the foreground before every event. If it isn't,
+  `type` refuses with `focus check failed`.
+
+**Clipboard**
+- A copy is recorded only if the clipboard owner is `target_window`'s process, and only once the
+  sequence number has held for 150 ms. `read_clipboard` reads at most 2,001 characters and checks
+  the sequence number again after the read.
+
+**`ui_tree` and `click_element`**
+- `ui_tree` refuses an unlisted window, any visible NO-CAPTURE window, and a confidential target,
+  even a minimized one. After the walk it checks NO-CAPTURE again, on the window and anywhere on
+  screen. Limits: depth ≤ 15, nodes ≤ 600, at most 5,000 nodes visited, at most 2,000 siblings
+  per node, 10 s per walk. Every UIA call runs on a worker thread that is replaced if a call
+  hangs. A timed-out walk is cancelled and issues no more ids.
+- `ui_tree` never shows the value of a password field, or of a field whose name looks secret
+  (password, PIN, CVV, clave...).
+- No element id is issued for an empty runtime id, and ids from a failed walk are dropped.
+- After focus, `click_element` re-resolves the element by runtime id. The element is stale if it
+  is gone or offscreen, has moved more than 2 px, or has a different name or type. The UIA hit
+  test at its centre must return the element, a descendant, the same element through another
+  provider (same type and rect), or one of its ancestors. Otherwise it refuses and suggests a
+  screenshot `click`. The point check from `click` then applies as well.
+
+**Log**
+- The action log keeps only the length of `type` text and of clipboard text. A log write never
+  raises.
 
 ## Denylists
 
