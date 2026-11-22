@@ -39,6 +39,10 @@ integrity, or if the level can't be read. It also refuses on a settings match or
   server records the expected cursor position. Movement it didn't cause (beyond a few px of
   tolerance) writes STOPPED. A `WH_MOUSE_LL` hook (`LLMHF_INJECTED`) is the fallback only if tests
   show false positives.
+- **Kill switches fail closed (Mateo, 2026-11-22):**
+  - A hotkey or takeover thread that dies (outside a clean shutdown) writes STOPPED.
+  - A cursor position that can't be read during a run (UAC prompt, lock screen) writes STOPPED.
+  - No input event is sent while either kill switch is not running.
 
 ## Input integrity
 
