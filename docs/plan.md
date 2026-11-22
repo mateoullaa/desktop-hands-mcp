@@ -34,6 +34,18 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
 - The task 8 live checks in the table: "Córdoba" in Notepad; the hotkey during a 200-char
   `type`.
 
+## Task 8 live session (2026-11-22, PC, Mateo present, `tools/live_check_task8.py`)
+
+- `type`: guard pipeline passed; `AttachThreadInput` beat the foreground lock with Claude Code in
+  front; 4 of 4 tagged moves landed at (0, 0) px off at 125%; own moves did not trip takeover;
+  Notepad read exactly "Córdoba" (Mateo confirmed).
+- `hotkey`: Ctrl+Alt+Shift+K during a paced 200-char `type` stopped it at the next event (204 of
+  400 sent), latched STOPPED on disk, and the next call returned `STOPPED, ask Mateo`. Only
+  digits landed in Notepad: holding the modifiers injected nothing stray.
+- `takeover`: no false positive while idle in a run; Mateo's mouse move latched STOPPED and the
+  next call was refused.
+- Still open: Edge's password-page titles and a real High-integrity process (`levels` phase).
+
 ## Planner self-audit — 2026-11-20
 
 - **Scope: PASS.** Cut from v1: multi-monitor support, detecting VS Code's integrated terminal

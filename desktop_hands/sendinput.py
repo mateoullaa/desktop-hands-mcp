@@ -151,17 +151,31 @@ def wheel_events(notches: int) -> list[INPUT]:
 # --- sending ------------------------------------------------------------------------------
 
 class Sender:
-    """Sends events one at a time, asking `interrupted()` (the kill hotkey state) before each."""
+    """Sends events one at a time, asking `interrupted()` (the kill switches) before each.
 
-    def __init__(self, user32, interrupted: Callable[[], bool]) -> None:
+    `expect_move(x, y)` (killswitch.Takeover.expect) is told every cursor move before it is sent,
+    so takeover detection never mistakes our own moves for Mateo's. No default on purpose.
+    """
+
+    def __init__(self, user32, *, interrupted: Callable[[], bool],
+                 expect_move: Callable[[int, int], None]) -> None:
         self.user32 = user32
         self.interrupted = interrupted
+        self.expect_move = expect_move
         self.sent = 0
+
+    def move(self, x: int, y: int, width: int, height: int) -> None:
+        """Absolute move to primary-monitor pixel (x, y), announced to takeover detection first."""
+        events = move_events(x, y, width, height)  # validates the point before announcing it
+        if self.interrupted():
+            raise InputStopped("kill switch")
+        self.expect_move(x, y)
+        self.send(events)
 
     def send(self, events: Iterable[INPUT]) -> None:
         for ev in events:
             if self.interrupted():
-                raise InputStopped("kill hotkey")
+                raise InputStopped("kill switch")
             arr = (INPUT * 1)(ev)
             if self.user32.SendInput(1, arr, ctypes.sizeof(INPUT)) != 1:
                 raise InputError("SendInput was blocked (UIPI or a secure desktop)")

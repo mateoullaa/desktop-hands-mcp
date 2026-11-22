@@ -3,11 +3,10 @@ import pytest
 from desktop_hands import server
 from desktop_hands.denylist import Config, Denylist
 from desktop_hands.guards import Refused
-from desktop_hands.sendinput import Sender
 from desktop_hands.targets import (KnownWindows, elevation_refusal, make_focus,
                                    make_target_check, own_integrity_refusal)
 from desktop_hands.winapi import Rect
-from tests.fakes import FakeSendInput, FakeWin32, FakeWindow
+from tests.fakes import FakeSendInput, FakeWin32, FakeWindow, fake_sender
 from tests.test_guards import make_guards
 
 
@@ -121,7 +120,7 @@ def test_focus_check_refuses_without_input(tmp_path):
     api, known, check = _rig(FakeWindow(1, process="notepad.exe", takes_focus=False),
                              FakeWindow(2, process="msedge.exe"), foreground=2)
     user32 = FakeSendInput()
-    sender = Sender(user32, interrupted=lambda: False)
+    sender = fake_sender(user32)
     guards = make_guards(tmp_path, target_check=check, focus=make_focus(api, sleep=lambda s: None))
 
     def act():

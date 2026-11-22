@@ -18,6 +18,7 @@ from desktop_hands import capture, settings_check, windows
 from desktop_hands.capture import ScreenshotStore
 from desktop_hands.denylist import Config, ConfigError, Denylist, load_config
 from desktop_hands.guards import Guards, Refused
+from desktop_hands.killswitch import Hotkey, KillSwitches, KillSwitchError, Takeover
 from desktop_hands.state import RunState, StopFlag
 from desktop_hands.targets import (KnownWindows, make_focus, make_target_check,
                                    own_integrity_refusal)
@@ -104,6 +105,20 @@ def startup_integrity_check(api) -> None:
         raise SystemExit(f"desktop-hands refuses to start: {refusal}")
 
 
+def make_kill_switches(api, stop: StopFlag, run: RunState) -> KillSwitches:
+    return KillSwitches(Hotkey(api.hotkey_api(), stop),
+                        Takeover(api.cursor_pos, stop, run.run_active))
+
+
+def startup_kill_switches(switches: KillSwitches) -> None:
+    """Register the kill hotkey and start the takeover poller. Fails closed."""
+    try:
+        switches.start()
+    except KillSwitchError as exc:
+        log.error("refusing to start: %s", exc)
+        raise SystemExit(f"desktop-hands refuses to start: {exc}") from None
+
+
 def main() -> None:
     _log_to_stderr()
     startup_settings_check()
@@ -114,11 +129,15 @@ def main() -> None:
     winapi.set_dpi_awareness(winapi.load_user32())
     api = winapi.Win32()
     startup_integrity_check(api)
+    stop, run = StopFlag(), RunState()
+    # Task 9's Sender takes interrupted=switches.interrupted, expect_move=switches.takeover.expect.
+    switches = make_kill_switches(api, stop, run)
+    startup_kill_switches(switches)
     denylist = Denylist(api, config)
     shots = ScreenshotStore()
     known = KnownWindows()
     guards = Guards(
-        StopFlag(), RunState(),
+        stop, run,
         settings=settings_check.refusal,
         target_check=make_target_check(api, known, denylist),
         focus=make_focus(api),

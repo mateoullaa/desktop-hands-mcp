@@ -4,9 +4,9 @@ import struct
 import pytest
 
 from desktop_hands import sendinput as si
-from desktop_hands.sendinput import (TAG, InputError, InputStopped, Sender, combo_events,
+from desktop_hands.sendinput import (TAG, InputError, InputStopped, combo_events,
                                      normalize, unicode_events)
-from tests.fakes import FakeSendInput
+from tests.fakes import FakeSendInput, fake_sender
 
 U, UP, EXT = si.KEYEVENTF_UNICODE, si.KEYEVENTF_KEYUP, si.KEYEVENTF_EXTENDEDKEY
 
@@ -122,7 +122,7 @@ def test_buttons_and_wheel():
 
 def test_sender_sends_each_event_tagged():
     user32 = FakeSendInput()
-    Sender(user32, interrupted=lambda: False).type_text("Córdoba", stopped=lambda: False)
+    fake_sender(user32).type_text("Córdoba", stopped=lambda: False)
     assert len(user32.events) == 14
     assert all(e[-1] == TAG for e in user32.events)
     assert [e[2] for e in user32.events[::2]] == [ord(c) for c in "Córdoba"]
@@ -135,14 +135,14 @@ def test_type_checks_stopped_between_chunks_only():
         checks.append(len(user32.events))
         return False
 
-    Sender(user32, interrupted=lambda: False).type_text("x" * 45, stopped)
+    fake_sender(user32).type_text("x" * 45, stopped)
     assert checks == [40, 80]  # before chunk 2 (20 chars = 40 events) and chunk 3
 
 
 def test_stopped_mid_type_halts_at_the_chunk_boundary():
     user32 = FakeSendInput()
     with pytest.raises(InputStopped):
-        Sender(user32, interrupted=lambda: False).type_text("y" * 200, stopped=lambda: True)
+        fake_sender(user32).type_text("y" * 200, stopped=lambda: True)
     assert len(user32.events) == 2 * si.TYPE_CHUNK  # only the first chunk went out
 
 
@@ -150,10 +150,10 @@ def test_hotkey_is_checked_before_every_event():
     user32 = FakeSendInput()
     budget = iter([False] * 5 + [True])
     with pytest.raises(InputStopped):
-        Sender(user32, interrupted=lambda: next(budget)).type_text("abcdef", lambda: False)
+        fake_sender(user32, lambda: next(budget)).type_text("abcdef", lambda: False)
     assert len(user32.events) == 5
 
 
 def test_blocked_sendinput_raises():
     with pytest.raises(InputError):
-        Sender(FakeSendInput(accept=0), interrupted=lambda: False).send(combo_events("enter"))
+        fake_sender(FakeSendInput(accept=0)).send(combo_events("enter"))

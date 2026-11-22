@@ -47,6 +47,11 @@ class FakeWin32:
         self.shell_fails = False
         self.own_integrity: int | None = 0x2000  # the server's own level (Medium)
         self.calls: list[str] = []               # focus calls, in order
+        self.cursor = FakeCursor()
+        self.hotkey = FakeHotkeyApi()
+
+    def cursor_pos(self): return self.cursor()
+    def hotkey_api(self): return self.hotkey
 
     def explorer_locations(self):
         return None if self.shell_fails else self.explorer
@@ -108,6 +113,42 @@ class FakeSendInput:
         return self.accept
 
 
+class FakeHotkeyApi:
+    """killswitch.Hotkey's api: `register_ok` is RegisterHotKey's result; push() queues what
+    GetMessageW would return, and get_message() blocks on that queue like the real loop."""
+
+    def __init__(self, register_ok: bool = True) -> None:
+        import queue
+
+        self.register_ok = register_ok
+        self.registered: list[tuple[int, int, int]] = []
+        self.unregistered: list[int] = []
+        self._q: queue.Queue = queue.Queue()
+
+    def thread_id(self): return 7
+    def register(self, hotkey_id, mods, vk):
+        self.registered.append((hotkey_id, mods, vk))
+        return self.register_ok
+    def unregister(self, hotkey_id): self.unregistered.append(hotkey_id)
+    def push(self, ret: int, message: int = 0, wparam: int = 0) -> None:
+        self._q.put((ret, message, wparam))
+    def get_message(self):
+        item = self._q.get(timeout=5)
+        if isinstance(item, BaseException):
+            raise item
+        return item
+    def post_quit(self, thread_id): self.push(0)
+
+
+class FakeCursor:
+    """The cursor for killswitch.Takeover. `pos = None` simulates GetCursorPos failing."""
+
+    def __init__(self, x: int = 100, y: int = 100) -> None:
+        self.pos: tuple[int, int] | None = (x, y)
+
+    def __call__(self): return self.pos
+
+
 class FakeUser32:
     """Records DPI calls. `set_ok`: SetProcessDpiAwarenessContext result; `already`: whether the
     current context already equals per-monitor-v2."""
@@ -128,3 +169,10 @@ class FakeUser32:
     def AreDpiAwarenessContextsEqual(self, a, b):
         self.calls.append("equal")
         return self.already
+
+
+def fake_sender(user32, interrupted=lambda: False):
+    """A Sender over a fake user32 whose moves need no takeover bookkeeping."""
+    from desktop_hands.sendinput import Sender
+
+    return Sender(user32, interrupted=interrupted, expect_move=lambda x, y: None)

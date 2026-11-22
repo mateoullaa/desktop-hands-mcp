@@ -23,7 +23,10 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
   NO-INPUT plus the `~/.desktop-hands/config.toml` loader (stdlib only; `init.py` validates it).
   `sendinput.py` builds tagged `SendInput` events and sends them through an injected `user32`.
   `targets.py` holds rule 5 (known id, NO-INPUT, elevation, primary), rule 6 (focus) and the
-  startup self-integrity check.
+  startup self-integrity check. `killswitch.py` holds the hotkey thread and the takeover poller;
+  both latch STOPPED, and the Sender asks `KillSwitches.interrupted()` before every event.
+- `tools/`: live-check scripts (`live_check_task8.py`). They act on the real desktop: run them
+  only with Mateo present and his OK, with the MCP server disconnected.
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's
   Python.
 - `.mcp.json`: launches the venv's Python with `-m desktop_hands`, so start Claude Code from the

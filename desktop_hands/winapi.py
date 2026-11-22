@@ -92,6 +92,16 @@ def load_user32():
     user32.SetForegroundWindow.restype = wt.BOOL
     user32.AttachThreadInput.argtypes = [wt.DWORD, wt.DWORD, wt.BOOL]
     user32.AttachThreadInput.restype = wt.BOOL
+    user32.GetCursorPos.argtypes = [ctypes.POINTER(wt.POINT)]
+    user32.GetCursorPos.restype = wt.BOOL
+    user32.RegisterHotKey.argtypes = [wt.HWND, ctypes.c_int, wt.UINT, wt.UINT]
+    user32.RegisterHotKey.restype = wt.BOOL
+    user32.UnregisterHotKey.argtypes = [wt.HWND, ctypes.c_int]
+    user32.UnregisterHotKey.restype = wt.BOOL
+    user32.GetMessageW.argtypes = [ctypes.POINTER(wt.MSG), wt.HWND, wt.UINT, wt.UINT]
+    user32.GetMessageW.restype = ctypes.c_int  # BOOL in the header, but it returns -1 on error
+    user32.PostThreadMessageW.argtypes = [wt.DWORD, wt.UINT, wt.WPARAM, wt.LPARAM]
+    user32.PostThreadMessageW.restype = wt.BOOL
     from desktop_hands.sendinput import INPUT
 
     user32.SendInput.argtypes = [wt.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
@@ -206,6 +216,14 @@ class Win32:
     def foreground(self) -> int | None:
         return self.user32.GetForegroundWindow()
 
+    def cursor_pos(self) -> tuple[int, int] | None:
+        """Cursor in physical pixels (the process is per-monitor-v2 aware). None if unreadable,
+        e.g. while the secure desktop (UAC, lock screen) is up."""
+        pt = wt.POINT()
+        if not self.user32.GetCursorPos(ctypes.byref(pt)):
+            return None
+        return pt.x, pt.y
+
     def primary_monitor(self) -> Rect:
         """The primary monitor in physical pixels (its origin is always 0,0 on Windows)."""
         w = self.user32.GetSystemMetrics(SM_CXSCREEN)
@@ -290,6 +308,9 @@ class Win32:
         except Exception:  # COM errors come in many types; any of them means "can't tell"
             return None
 
+    def hotkey_api(self) -> "HotkeyApi":
+        return HotkeyApi(self.user32, self.kernel32)
+
     def capture(self, region: Rect) -> bytes:
         """Raw RGB bytes of `region`, held in memory only (callers never write them to disk)."""
         import mss
@@ -298,3 +319,34 @@ class Win32:
                "width": region.right - region.left, "height": region.bottom - region.top}
         with mss.mss() as sct:
             return sct.grab(box).rgb
+
+
+WM_QUIT = 0x0012
+
+
+class HotkeyApi:
+    """RegisterHotKey + a message loop, for killswitch.Hotkey. Every method except post_quit must
+    run on the one thread that owns the loop: a thread hotkey (hWnd NULL) posts WM_HOTKEY to the
+    queue of the thread that registered it."""
+
+    def __init__(self, user32, kernel32) -> None:
+        self.user32 = user32
+        self.kernel32 = kernel32
+
+    def thread_id(self) -> int:
+        return self.kernel32.GetCurrentThreadId()
+
+    def register(self, hotkey_id: int, mods: int, vk: int) -> bool:
+        return bool(self.user32.RegisterHotKey(None, hotkey_id, mods, vk))
+
+    def unregister(self, hotkey_id: int) -> None:
+        self.user32.UnregisterHotKey(None, hotkey_id)
+
+    def get_message(self) -> tuple[int, int, int]:
+        """Blocks. Returns (GetMessageW's result, message, wParam): 0 = WM_QUIT, -1 = error."""
+        msg = wt.MSG()
+        ret = self.user32.GetMessageW(ctypes.byref(msg), None, 0, 0)
+        return ret, msg.message, msg.wParam
+
+    def post_quit(self, thread_id: int) -> None:
+        self.user32.PostThreadMessageW(thread_id, WM_QUIT, 0, 0)
