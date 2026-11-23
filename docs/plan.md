@@ -46,12 +46,29 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
   next call was refused.
 - Still open: Edge's password-page titles and a real High-integrity process (`levels` phase).
 
-## Next live session (needs Mateo present)
+## Live session 2026-11-22 (notebook, Mateo present): stopped after step 1
 
-1. `/mcp` reconnect: the running server predates the action tools. Check that 15 tools are
-   listed (4 read-only + 11 actions) and that each action prompts (`ask`).
-2. Leftover from task 7: `tools/live_check_task8.py levels` with an elevated window open and
-   Edge's password page open (expect High for the elevated one; `no_capture=True` for Edge).
+- Done: `/mcp` reconnect showed all 15 tools (4 `allow`, 11 `ask`); `list_windows` worked.
+- `launch_app` notepad (step 1 of the run) returned a window restored from Notepad's previous
+  session, showing an old file. The run stopped; with Mateo's OK both copies of the image were
+  deleted. Fix in 71e5118 (spec rule + code + tests, lesson in `memory.md`). Mateo set Notepad to
+  start a new session.
+- Takeover latched STOPPED 10 s later: Mateo moved the mouse (not a false positive). He deleted
+  the file, but the server also latches in memory: a `/mcp` reconnect is still needed.
+- The fix has not run live yet.
+
+## Next live session (needs Mateo present): START HERE
+
+0. Before anything: Mateo switches out of auto mode (live runs never run in it), then `/mcp`
+   reconnect (clears the in-memory STOPPED latch and loads 71e5118). Confirm no
+   `~/.desktop-hands/STOPPED` file.
+1. Measure the Notepad blank check first, read-only: with an empty Notepad open, `ui_tree` on it.
+   Expect at most one `TabItem` and a `Document` or `Edit` editor whose value reads `""`. If the
+   editor's value is unreadable (no ValuePattern), the check would always refuse: fix it (e.g.
+   TextPattern) before `launch_app`.
+2. Leftover from task 7: `tools/live_check_task8.py levels` with the MCP server disconnected, an
+   elevated window open and Edge's password page open (expect High for the elevated one;
+   `no_capture=True` for Edge). Can run at the end of the session instead.
 3. First supervised tool calls, keyboard-only approvals: `launch_app` Notepad → `type`
    "Córdoba" → `key ctrl+a` → `key ctrl+c` → `read_clipboard`. Then `ui_tree` on Notepad and a
    `click_element`. Kill hotkey once mid-`type`, then Mateo deletes STOPPED.
@@ -60,7 +77,10 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
    Check too that Edge's `ctrl+c` is recorded (the clipboard owner must be Edge's process).
 4. Task 11: does `ask` still prompt in auto mode (record the answer in `CLAUDE.md`); a mid-session
    "don't ask again" makes the next call refuse (the settings check).
-5. Task 12: `/demo` 3 of 3 within 40 steps; `.mcp.json` expansion on the desktop PC.
+5. Before `/demo`: Edge can restore old tabs too. Check what Edge's startup setting opens
+   (Mateo reads it out, no screenshot), and propose an Edge rule to Mateo if a new window can
+   show old pages. No Edge `launch_app` until then.
+6. Task 12: `/demo` 3 of 3 within 40 steps; `.mcp.json` expansion on the desktop PC.
 
 Machine names (Mateo, 2026-11-22): the notebook and the desktop PC are the two machines.
 Earlier entries that say "PC" mean the notebook.
