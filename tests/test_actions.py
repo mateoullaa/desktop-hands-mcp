@@ -789,3 +789,96 @@ def test_resolve_app_uses_absolute_paths_only(tmp_path):
     assert resolve_app("msedge.exe", env, registered=lambda e: None) is None
     assert resolve_app("notepad.exe", {}) is None
     assert resolve_app("cmd.exe", env) is None  # not on the allowlist
+
+
+# --- focus return (Mateo, 2026-11-26) --------------------------------------------------------
+# Live run 2026-11-26: after an action the target stayed in front, so approving the next prompt
+# took Alt+Tab + Enter, and that Enter landed in Notepad as a stray newline.
+
+def test_focus_goes_back_to_the_window_in_front_before_the_call(tmp_path):
+    rig = Rig(tmp_path, foreground=CODE)
+    result, _ = rig.actions.key(NOTEPAD, "Notepad text", "ctrl+a")
+    assert rig.api.foreground() == CODE
+    assert rig.api.calls[-2:] == [f"set_foreground:{NOTEPAD}", f"set_foreground:{CODE}"]
+    assert "focus returned to the previous window" in result["note"]
+    assert rig.user32.events  # the key went to Notepad, while it was in front
+
+
+def test_the_post_action_image_still_works_for_the_next_click(tmp_path):
+    rig = Rig(tmp_path, foreground=CODE)
+    result, _ = rig.actions.focus(NOTEPAD, "Notepad")
+    assert rig.shots.get(result["screenshot_id"]).foreground == NOTEPAD  # taken before the return
+    rig.actions.click(NOTEPAD, "text", 10, 10, result["screenshot_id"])
+    assert rig.api.foreground() == CODE and rig.run.steps == 2
+
+
+def test_focus_goes_back_after_a_refusal_past_rule_6(tmp_path):
+    rig = Rig(tmp_path, foreground=CODE)
+    rig.api.at[(1200, 300)] = CODE
+    with pytest.raises(Refused, match="another window covers"):
+        rig.actions.click(NOTEPAD, "text", 800, 200, _shot_in_front(rig))
+    assert rig.api.foreground() == CODE and mouse(rig.user32.events) == []
+
+
+def _shot_in_front(rig) -> str:
+    rig.api._fg = NOTEPAD
+    sid = rig.shot()
+    rig.api._fg = CODE
+    return sid
+
+
+def test_no_focus_change_after_stopped(tmp_path):
+    rig = Rig(tmp_path, foreground=CODE)
+
+    class StopAfterChunk(FakeSendInput):
+        def SendInput(self, n, arr, size):
+            ret = super().SendInput(n, arr, size)
+            if len(self.events) == 2 * si.TYPE_CHUNK:
+                rig.stop.set("hotkey")
+            return ret
+
+    rig.actions.sender.user32 = StopAfterChunk()
+    with pytest.raises(Refused, match=re.escape(REFUSE_STOPPED)):
+        rig.actions.type(NOTEPAD, "Notepad", "z" * 50)
+    assert rig.api.foreground() == NOTEPAD
+    assert f"set_foreground:{CODE}" not in rig.api.calls
+
+
+def test_nothing_to_return_when_the_target_was_already_in_front(rig):
+    result, _ = rig.actions.key(NOTEPAD, "Notepad text", "ctrl+a")
+    assert rig.api.foreground() == NOTEPAD and "focus" not in result["note"]
+    assert rig.api.calls == []
+
+
+@pytest.mark.parametrize("gone", ["exists", "minimized"])
+def test_a_gone_or_minimized_previous_window_is_left_alone(tmp_path, gone):
+    rig = Rig(tmp_path, foreground=CODE)
+    original = rig.api.set_foreground
+
+    def focus_then_change(h):
+        original(h)
+        setattr(rig.api._w[CODE], gone, gone == "minimized")  # CODE closes or minimizes
+
+    rig.api.set_foreground = focus_then_change
+    result, _ = rig.actions.key(NOTEPAD, "Notepad text", "ctrl+a")
+    assert rig.api.foreground() == NOTEPAD
+    assert "focus not returned" in result["note"]
+
+
+def test_a_failing_focus_return_never_fails_the_action(tmp_path):
+    rig = Rig(tmp_path, foreground=CODE)
+    rig.api._w[CODE].takes_focus = False  # foreground lock: the return doesn't stick
+    result, _ = rig.actions.key(NOTEPAD, "Notepad text", "ctrl+a")
+    assert result["ok"] and "didn't come to the front" in result["note"]
+
+
+def test_launch_app_gives_focus_back(tmp_path):
+    rig = Rig(tmp_path, foreground=CODE)
+
+    def on_launch(exe):
+        rig.api.add_window(FakeWindow(EDGE, title="New tab - Edge", process="msedge.exe"))
+        rig.api._fg = EDGE  # a new window takes the foreground
+
+    rig.api.on_launch = on_launch
+    result, _ = rig.actions.launch_app("new", "Edge", "edge")
+    assert result["window"]["id"] == EDGE and rig.api.foreground() == CODE

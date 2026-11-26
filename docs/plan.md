@@ -82,6 +82,21 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
    show old pages. No Edge `launch_app` until then.
 6. Task 12: `/demo` 3 of 3 within 40 steps; `.mcp.json` expansion on the desktop PC.
 
+### Live session 2026-11-26 (desktop PC:Windows 10, 100% DPI, Medium integrity)
+
+- PC setup: venv created, `init.py` OK; `/mcp` connected, so `.mcp.json`'s `${USERPROFILE}`
+  expansion works on this machine (task 12's machine check).
+- Step 1 passed: `list_windows`; `ui_tree` on classic Notepad shows one `Edit`, no tabs.
+- Step 3 partly: `launch_app` notepad passed the blank check on classic Notepad; `type`
+  "Córdoba" (accent correct); `ctrl+a`, `ctrl+c`, `read_clipboard` worked. The clipboard read
+  `"\r\nCórdoba"`: a stray Enter from approving via Alt+Tab. Fixed with the "Focus return" rule
+  in `docs/spec-safety.md` (Mateo's OK, 2026-11-26). Run paused at step 5 of 40.
+- Edge was on the second monitor: off-primary, so the server won't act on it there.
+
+**Resume here:** rerun step 3's `type` → `ctrl+a` → `ctrl+c` → `read_clipboard`, approving with
+Enter alone. Pass: the clipboard reads exactly `Córdoba`, and Claude Code has focus after each
+call. Then the rest of step 3 (`click_element`, kill hotkey), steps 2, 4, 5 and 6.
+
 Machine names (Mateo, 2026-11-22): the notebook and the desktop PC are the two machines.
 Earlier entries that say "PC" mean the notebook.
 

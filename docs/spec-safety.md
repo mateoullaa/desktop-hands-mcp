@@ -129,6 +129,23 @@ Each of these only adds refusals to the rules above.
 - The action log keeps only the length of `type` text and of clipboard text. A log write never
   raises.
 
+## Focus return (Mateo, 2026-11-26)
+
+After an action call (after its post-action image), and after a refusal or error, the server
+brings back the window that was in front when the call started, normally Claude Code. That way
+the next approval prompt has the keyboard, and a key Mateo presses for it can't land in the
+target. Found in the first live run on the desktop PC: the target stayed in front, approving
+took Alt+Tab + Enter, and a stray Enter reached Notepad.
+
+- It uses the focus routine's `AttachThreadInput` path only: **no input event is sent**, so it
+  is allowed even when that window is NO-INPUT.
+- Skipped when STOPPED is set (no focus change after a kill switch), when that window is gone
+  or minimized, or when it is still in front. A failed return never fails the action; the
+  result's `note` says whether focus was returned.
+- The post-action image is taken before the return, so its `screenshot_id` was taken with
+  `target_window` in front and stays usable for the next click (rule 6 raises the target
+  again).
+
 ## Denylists
 
 - **NO-CAPTURE** (password managers, confidential windows): `screenshot` refuses while one is

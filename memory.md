@@ -66,6 +66,18 @@ Format:
 - How to avoid it next time: never assume an app's starting state. Check it (empty document,
   known page) before capturing or acting, and model restore-on-start in the fakes.
 
+## 2026-11-26 — The human's keystrokes are part of the input path
+- What failed: in the first live run on the desktop PC, `read_clipboard` returned a stray
+  leading CRLF before the typed text.
+- Root cause: every action left the target in front, but the approval prompt lives in Claude
+  Code. Approving took Alt+Tab + Enter, and an Enter reached Notepad. The design treated the
+  person approving as outside the input path.
+- Fix: the server hands focus back to the window that was in front when the call started (spec
+  "Focus return"), after the post-action image; never after STOPPED.
+- How to avoid it next time: when a safety flow needs the human to press keys (approvals, kill
+  hotkey), check which window has the keyboard at that moment. Verify typed text by reading it
+  back exactly (clipboard), not by the status bar or a glance.
+
 ## 2026-11-22 — Tooling: write Python files with the Write/Edit tools, not shell heredocs
 - What failed: a `"\\0"` inside a bash heredoc reached the file as a real NUL byte; a long
   heredoc lost its terminator; `Path.write_text` turned LF files into CRLF on Windows.

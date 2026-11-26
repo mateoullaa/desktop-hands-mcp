@@ -59,6 +59,8 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
   mode? **UNVERIFIED.** Task 11 in `docs/plan.md` tests it and records the answer here.
 - Never pick "don't ask again" on a `desktop-hands` prompt.
 - During a run, approve prompts **with the keyboard only**: any mouse movement trips STOPPED.
+  After each action the server gives focus back to Claude Code (spec "Focus return"), so the
+  prompt already has the keyboard: just press Enter, no Alt+Tab.
 - Close password managers and confidential windows before a run.
 - Kill hotkey: **Ctrl+Alt+Shift+K**. Only Mateo resets: he deletes `~/.desktop-hands/STOPPED`, or
   runs `/mcp` reconnect for the step limit. Claude never resets either, by tool or by shell. A

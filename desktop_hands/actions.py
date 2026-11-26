@@ -10,6 +10,9 @@ Beyond the spec text, and only ever adding refusals:
   process that is not NO-INPUT), checked after focus and before any input;
 - `type` re-checks the foreground before every chunk;
 - an interrupted action releases any key or mouse button it still holds (Sender.send).
+
+Not a refusal, and no input: after each call, focus goes back to the window that was in front
+when it started (spec "Focus return", 2026-11-26; `_give_focus_back`).
 """
 
 from __future__ import annotations
@@ -162,6 +165,7 @@ class Actions:
             return validate() if validate is not None else None
 
         with self.lock:
+            before = self._foreground_or_none()
             try:
                 try:
                     if launch:
@@ -173,29 +177,64 @@ class Actions:
                     self.sender.release_held()  # no-op unless an act was cut short
             except Refused as exc:
                 self._log_refusal(entry, "refused", str(exc))
+                self._give_focus_back(before)
                 raise
             except InputStopped:
                 self._log_refusal(entry, "stopped", REFUSE_STOPPED)
-                raise Refused(REFUSE_STOPPED) from None
+                raise Refused(REFUSE_STOPPED) from None  # stopped: no focus change at all
             except FocusLost:
                 self._log_refusal(entry, "refused", REFUSE_FOCUS_LOST)
+                self._give_focus_back(before)
                 raise Refused(REFUSE_FOCUS_LOST) from None
             except InputError as exc:
                 msg = f"input blocked: {exc}"
                 self._log_refusal(entry, "refused", msg)
+                self._give_focus_back(before)
                 raise Refused(msg) from None
             except Exception as exc:
                 self._log_refusal(entry, "error", type(exc).__name__)
+                self._give_focus_back(before)
                 raise
             shot, png, image_note = self._after_image()
             result.setdefault("note", "")
-            if image_note:
-                result["note"] = f"{result['note']}; {image_note}".lstrip("; ")
+            for note in (image_note, self._give_focus_back(before)):
+                if note:
+                    result["note"] = f"{result['note']}; {note}".lstrip("; ")
             result["screenshot_id"] = shot.id if shot else None
             if shot:
                 result["width"], result["height"] = shot.img_w, shot.img_h
             self.log.write({**entry, "outcome": "ok", "result": _loggable(result)}, png)
             return result, png
+
+    def _foreground_or_none(self) -> int | None:
+        try:
+            return self.api.foreground() or None
+        except Exception:
+            return None
+
+    def _give_focus_back(self, before: int | None) -> str | None:
+        """Focus return (Mateo, 2026-11-26): after an action (and its post-action image), put
+        back the window that was in front when the call started, normally Claude Code, so the
+        next approval prompt has the keyboard and a keystroke meant for it can't land in the
+        target. Uses set_foreground only (AttachThreadInput): no input event is sent. Skipped
+        when STOPPED is set, when that window is gone or minimized, or when it is still in
+        front. Never raises; returns a note for the result, or None."""
+        if before is None:
+            return None
+        try:
+            if self.guards.stop.is_set():
+                return None
+            if self.api.foreground() == before:
+                return None
+            if not self.api.is_window(before) or self.api.is_minimized(before):
+                return "focus not returned: the previous window is gone or minimized"
+            self.api.set_foreground(before)
+            if self.api.foreground() != before:
+                return "focus not returned: the previous window didn't come to the front"
+            return "focus returned to the previous window"
+        except Exception as exc:
+            log.warning("focus return failed: %s", type(exc).__name__)
+            return "focus not returned"
 
     def _log_refusal(self, entry: dict, outcome: str, message: str) -> None:
         self.log.write({**entry, "outcome": outcome, "message": message})
