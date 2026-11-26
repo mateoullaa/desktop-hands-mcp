@@ -192,5 +192,7 @@ before every action call (a match means the call refuses). Either way, name the 
 
 ## Action log
 
-One JSON file plus one screenshot per action at `~/.desktop-hands/logs/<date>/`, outside the repo and
-OneDrive. NO-CAPTURE applies to the log as well. There is no automatic rotation in v1.
+One JSON file per action at `~/.desktop-hands/logs/<date>/`, outside the repo and OneDrive.
+**Screenshots are never written to disk (Mateo, 2026-11-26):** an app can show private data on
+screen (Edge's address bar shows the clipboard), and a saved image would keep it. The image still
+goes to Claude in the tool result. There is no automatic rotation in v1.

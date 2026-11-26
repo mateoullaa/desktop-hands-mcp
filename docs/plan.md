@@ -111,8 +111,8 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
 again" adds an `allow` entry and the next call refuses, naming it. Task 12 passed: `/demo` in 5
 of 40 steps (Mateo: 1 run is enough), Edge set to open the new tab page, result typed into a
 fresh Notepad. Ctrl+Shift+F12 latched STOPPED (`hotkey`) with Handy running. Takeover now
-arms only while an action acts. Open: Edge's address bar shows clipboard suggestions, which
-the post-action image captures (see `memory.md`).
+arms only while an action acts. The action log no longer saves screenshots (2026-11-26).
+**Notebook to-do:** delete the old PNGs in `%USERPROFILE%\.desktop-hands\logs\` there.
 
 Earlier finish plan (kept for history):
 **Resume here (short finish, Mateo 2026-11-26: keep it fast).** Step 3 is done. Kill hotkey

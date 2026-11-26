@@ -584,7 +584,7 @@ def test_no_capture_omits_the_image_and_the_logged_image(tmp_path):
     result, png = rig.actions.focus(NOTEPAD, "Notepad")
     assert png is None and result["screenshot_id"] is None
     assert "image omitted" in result["note"]
-    assert rig.log_entries()[-1]["image"] is None and not list(rig.logs.rglob("*.png"))
+    assert "image" not in rig.log_entries()[-1] and not list(rig.logs.rglob("*.png"))
 
 
 def test_no_capture_window_is_no_input(tmp_path):
@@ -602,7 +602,8 @@ def test_log_records_every_call_without_titles(rig):
     entries = rig.log_entries()
     assert [e["outcome"] for e in entries] == ["ok", "refused"]
     assert entries[1]["message"] == "key not allowed: win+r"
-    assert entries[0]["image"] and list(rig.logs.rglob("*.png"))
+    # 2026-11-26: screenshots are never written to disk, even with nothing NO-CAPTURE visible
+    assert "image" not in entries[0] and not list(rig.logs.rglob("*.png"))
     blob = json.dumps(entries)
     assert "Notepad\"" not in blob.replace("\"target\": \"Notepad\"", "")
     assert "task.txt" not in blob  # the window title never reaches the log
@@ -674,9 +675,9 @@ def test_lone_surrogate_text_is_refused_without_a_step(rig):
 
 def test_the_log_survives_unencodable_text(tmp_path):
     from desktop_hands.actionlog import ActionLog
-    path = ActionLog(tmp_path).write({"tool": "type", "target": "x" + chr(0xDC00)}, b"png")
+    path = ActionLog(tmp_path).write({"tool": "type", "target": "x" + chr(0xDC00)})
     assert path is not None and path.is_file()
-    assert json.loads(path.read_text(encoding="utf-8"))["image"]
+    assert json.loads(path.read_text(encoding="utf-8"))["tool"] == "type"
 
 
 def test_interrupted_drag_cancels_with_esc_before_the_button_up(rig):
@@ -904,3 +905,12 @@ def test_acting_is_cleared_after_a_refusal(rig):
     with pytest.raises(Refused):
         rig.actions.click(NOTEPAD, "text", 800, 200, rig.shot())
     assert not rig.actions.acting.is_set()
+
+
+def test_a_whole_run_writes_no_image_to_disk(rig):
+    """2026-11-26: Edge's address bar showed the clipboard and the logged image kept it."""
+    result, png = rig.actions.key(NOTEPAD, "Notepad text", "ctrl+a")
+    rig.actions.type(NOTEPAD, "Notepad text", "x")
+    assert png  # Claude still gets the image in the tool result
+    assert rig.log_entries() and not [p for p in rig.logs.rglob("*") if p.suffix != ".json"
+                                      and p.is_file()]

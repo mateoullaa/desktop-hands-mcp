@@ -209,7 +209,7 @@ class Actions:
             result["screenshot_id"] = shot.id if shot else None
             if shot:
                 result["width"], result["height"] = shot.img_w, shot.img_h
-            self.log.write({**entry, "outcome": "ok", "result": _loggable(result)}, png)
+            self.log.write({**entry, "outcome": "ok", "result": _loggable(result)})
             return result, png
 
     def _foreground_or_none(self) -> int | None:
