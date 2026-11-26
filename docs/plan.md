@@ -112,8 +112,10 @@ again" adds an `allow` entry and the next call refuses, naming it. Task 12 passe
 of 40 steps (Mateo: 1 run is enough), Edge set to open the new tab page, result typed into a
 fresh Notepad. Ctrl+Shift+F12 latched STOPPED (`hotkey`) with Handy running. Takeover now
 arms only while an action acts. The action log no longer saves screenshots (2026-11-26).
-STOPPED now resets by deleting the file, no reconnect; a hook keeps Claude off it (2026-11-26,
-live check pending).
+STOPPED now resets by deleting the file, no reconnect; a hook keeps Claude off it. Verified
+live 2026-11-26: the hook blocked a probe, Mateo's `!` command passed it, Ctrl+Shift+F12 →
+refused → file deleted → `list_windows` and a `key` worked with no reconnect; the log held
+only `.json`.
 **Notebook to-do:** delete the old PNGs in `%USERPROFILE%\.desktop-hands\logs\` there.
 
 Earlier finish plan (kept for history):
