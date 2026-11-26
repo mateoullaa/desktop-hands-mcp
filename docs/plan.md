@@ -107,6 +107,14 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
   (`hotkey`) at once. A 952-character `type` finishes in about a second, too fast to hit the
   hotkey mid-type by hand; the mid-type stop stays covered by unit tests.
 
+**v1 DONE (2026-11-26, desktop PC).** Task 11 passed: `ask` prompts in auto mode; "don't ask
+again" adds an `allow` entry and the next call refuses, naming it. Task 12 passed: `/demo` in 5
+of 40 steps (Mateo: 1 run is enough), Edge set to open the new tab page, result typed into a
+fresh Notepad. Ctrl+Shift+F12 latched STOPPED (`hotkey`) with Handy running. Takeover now
+arms only while an action acts. Open: Edge's address bar shows clipboard suggestions, which
+the post-action image captures (see `memory.md`).
+
+Earlier finish plan (kept for history):
 **Resume here (short finish, Mateo 2026-11-26: keep it fast).** Step 3 is done. Kill hotkey
 moved to **Ctrl+Shift+F12** so Handy can keep running. Remaining, in one sitting:
 1. Task 11 (auto mode `ask` + "don't ask again" refusal).

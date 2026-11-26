@@ -89,6 +89,15 @@ Format:
   every machine, before the first action call, and after installing any app with global
   shortcuts.
 
+## 2026-11-26 — An app can show the clipboard on screen
+- What failed: in the demo, `ctrl+l` in Edge opened the address-bar dropdown, which suggests
+  the clipboard's text; the post-action image captured a personal note Mateo had copied.
+- Root cause: the NO-CAPTURE rules look at windows, not at what an app chooses to display.
+  The clipboard is screen content once an app shows it.
+- Fix: none in code yet; the image was reported to Mateo.
+- How to avoid it next time: before a live run, nothing sensitive in the clipboard. When an
+  action opens a dropdown or suggestion list, expect it to show history or clipboard data.
+
 ## 2026-11-22 — Tooling: write Python files with the Write/Edit tools, not shell heredocs
 - What failed: a `"\\0"` inside a bash heredoc reached the file as a real NUL byte; a long
   heredoc lost its terminator; `Path.write_text` turned LF files into CRLF on Windows.
