@@ -34,8 +34,9 @@ integrity, or if the level can't be read. It also refuses on a settings match or
   Mateo resets it, by deleting the file. Never a tool, never Claude.
 - **Hotkey:** `Ctrl+Shift+F12` (Mateo, 2026-11-26; it was `Ctrl+Alt+Shift+K`, which Handy's Ctrl+Alt dictation shortcut swallowed), registered with `RegisterHotKey` on a background thread with its
   own message loop. If registration fails, the server refuses to start (fail closed).
-- **Takeover detection:** a thread polls `GetCursorPos` about every 50 ms, armed **only during a
-  run**. Each time it arms it takes a new baseline. After each of its own `SendInput` moves, the
+- **Takeover detection:** a thread polls `GetCursorPos` about every 50 ms, armed **only while an action
+  acts** (from the guards to the end of the act; Mateo, 2026-11-26: armed for the whole run, it
+  latched STOPPED three times while Mateo used the mouse between calls). Each time it arms it takes a new baseline. After each of its own `SendInput` moves, the
   server records the expected cursor position. Movement it didn't cause (beyond a few px of
   tolerance) writes STOPPED. A `WH_MOUSE_LL` hook (`LLMHF_INJECTED`) is the fallback only if tests
   show false positives.

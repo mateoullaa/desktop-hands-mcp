@@ -882,3 +882,25 @@ def test_launch_app_gives_focus_back(tmp_path):
     rig.api.on_launch = on_launch
     result, _ = rig.actions.launch_app("new", "Edge", "edge")
     assert result["window"]["id"] == EDGE and rig.api.foreground() == CODE
+
+
+# --- takeover armed only while acting (Mateo, 2026-11-26) ------------------------------------
+
+def test_acting_is_set_only_during_the_action(rig):
+    seen = []
+    original = rig.actions.sender.send
+
+    def spy(events, *a, **kw):
+        seen.append(rig.actions.acting.is_set())
+        return original(events, *a, **kw)
+
+    rig.actions.sender.send = spy
+    rig.actions.key(NOTEPAD, "Notepad text", "ctrl+a")
+    assert seen == [True] and not rig.actions.acting.is_set()
+
+
+def test_acting_is_cleared_after_a_refusal(rig):
+    rig.api.at[(1200, 300)] = CODE
+    with pytest.raises(Refused):
+        rig.actions.click(NOTEPAD, "text", 800, 200, rig.shot())
+    assert not rig.actions.acting.is_set()

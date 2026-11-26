@@ -55,10 +55,13 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
 
 ## Live runs (Mateo's rules)
 
-- Never run in auto mode or with `--dangerously-skip-permissions`. Does `ask` still prompt in auto
-  mode? **UNVERIFIED.** Task 11 in `docs/plan.md` tests it and records the answer here.
-- Never pick "don't ask again" on a `desktop-hands` prompt.
-- During a run, approve prompts **with the keyboard only**: any mouse movement trips STOPPED.
+- Never run with `--dangerously-skip-permissions`. Auto mode is fine: `ask` still prompts on
+  every action tool in auto mode (verified 2026-11-26, task 11).
+- Never pick "don't ask again" on a `desktop-hands` prompt. Verified 2026-11-26 (task 11): it adds
+  an `allow` entry to `.claude/settings.local.json`, and the next action call refuses, naming
+  it. Remove the entry and `/mcp` reconnect.
+- Approve prompts **with the keyboard**. The mouse is free between calls; moving it while an
+  action is running trips STOPPED (takeover is armed only then, since 2026-11-26).
   After each action the server gives focus back to Claude Code (spec "Focus return"), so the
   prompt already has the keyboard: just press Enter, no Alt+Tab.
 - Close password managers and confidential windows before a run.

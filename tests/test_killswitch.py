@@ -379,7 +379,7 @@ def test_startup_refuses_when_the_hotkey_cannot_be_registered(tmp_path):
     api = FakeWin32([FakeWindow(1)])
     api.hotkey = FakeHotkeyApi(register_ok=False)
     stop = StopFlag(tmp_path / "STOPPED")
-    switches = server.make_kill_switches(api, stop, RunState())
+    switches = server.make_kill_switches(api, stop, threading.Event())
     with pytest.raises(SystemExit, match="refuses to start: could not register the kill hotkey"):
         server.startup_kill_switches(switches)
     assert not stop.is_set()
@@ -387,7 +387,7 @@ def test_startup_refuses_when_the_hotkey_cannot_be_registered(tmp_path):
 
 def test_startup_starts_both_switches(tmp_path):
     api = FakeWin32([FakeWindow(1)])
-    switches = server.make_kill_switches(api, StopFlag(tmp_path / "STOPPED"), RunState())
+    switches = server.make_kill_switches(api, StopFlag(tmp_path / "STOPPED"), threading.Event())
     server.startup_kill_switches(switches)
     try:
         assert switches.hotkey.alive() and switches.takeover.alive()
@@ -398,9 +398,35 @@ def test_startup_starts_both_switches(tmp_path):
 
 def test_main_wires_the_kill_switches_before_serving():
     source = inspect.getsource(server.main)
-    assert "make_kill_switches(api, stop, run)" in source
+    assert "make_kill_switches(api, stop, acting)" in source
+    assert "acting=acting" in source  # Actions arms the takeover poller while it acts
     assert source.index("startup_kill_switches") < source.index("server.run")
     assert "Guards(\n        stop, run," in source  # the guards share the switches' STOPPED/run
     # The real Sender asks the kill switches before every event and announces every move.
     assert "interrupted=switches.interrupted" in source
     assert "expect_move=switches.takeover.expect" in source
+
+
+# --- armed only while acting (Mateo, 2026-11-26) ---------------------------------------------
+# Live 2026-11-26: the run-long arming latched STOPPED three times while Mateo read a reply
+# between calls, when the server was sending nothing.
+
+def test_mouse_moves_between_actions_do_not_trip(tmp_path):
+    acting = threading.Event()
+    stop = StopFlag(tmp_path / "STOPPED")
+    cursor = FakeCursor(100, 100)
+    t = Takeover(cursor, stop, acting.is_set)
+    acting.set()                      # an action runs: armed
+    t.poll_once()
+    assert t.armed
+    acting.clear()                    # the action ended
+    t.poll_once()
+    cursor.pos = (900, 500)           # Mateo uses the mouse between calls
+    t.poll_once()
+    assert not t.armed and not stop.is_set()
+    acting.set()                      # next action: a new baseline, no trip
+    t.poll_once()
+    assert t.armed and not t.tripped
+    cursor.pos = (950, 500)           # a move during the action still trips
+    t.poll_once()
+    assert t.tripped and stop.is_set()

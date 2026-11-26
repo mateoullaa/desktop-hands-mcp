@@ -220,9 +220,10 @@ def startup_integrity_check(api) -> None:
         raise SystemExit(f"desktop-hands refuses to start: {refusal}")
 
 
-def make_kill_switches(api, stop: StopFlag, run: RunState) -> KillSwitches:
+def make_kill_switches(api, stop: StopFlag, acting: threading.Event) -> KillSwitches:
+    """Takeover is armed only while an action is acting (Mateo, 2026-11-26), not for the whole run."""
     return KillSwitches(Hotkey(api.hotkey_api(), stop),
-                        Takeover(api.cursor_pos, stop, run.run_active))
+                        Takeover(api.cursor_pos, stop, acting.is_set))
 
 
 def invalidate_ids(shots: ScreenshotStore, elements: ElementStore):
@@ -253,7 +254,8 @@ def main() -> None:
     api = winapi.Win32()
     startup_integrity_check(api)
     stop, run = StopFlag(), RunState()
-    switches = make_kill_switches(api, stop, run)
+    acting = threading.Event()  # set by Actions while an action runs; arms takeover
+    switches = make_kill_switches(api, stop, acting)
     startup_kill_switches(switches)
     denylist = Denylist(api, config)
     shots = ScreenshotStore()
@@ -273,7 +275,7 @@ def main() -> None:
     from desktop_hands.uia import UiaBackend
 
     actions = Actions(api, guards, shots, sender, denylist, known, ActionLog(),
-                      uia=UiaBackend(), elements=elements, lock=lock)
+                      uia=UiaBackend(), elements=elements, lock=lock, acting=acting)
     server = build_server(api, guards, shots, denylist, known, actions=actions, lock=lock)
     log.info("desktop-hands starting (stdio)")
     server.run("stdio")

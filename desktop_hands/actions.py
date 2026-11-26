@@ -136,7 +136,8 @@ class Actions:
                  denylist: Denylist, known: KnownWindows, action_log: ActionLog, *,
                  uia, elements: ElementStore, lock: threading.Lock,
                  sleep: Callable[[float], None] = time.sleep,
-                 settle: float = SETTLE_SECONDS) -> None:
+                 settle: float = SETTLE_SECONDS,
+                 acting: threading.Event | None = None) -> None:
         self.api = api
         self.guards = guards
         self.shots = shots
@@ -149,6 +150,9 @@ class Actions:
         self.lock = lock
         self.sleep = sleep
         self.settle = settle
+        # Set from the guards until the act ends: the takeover poller is armed only then
+        # (Mateo, 2026-11-26), so Mateo can use the mouse between calls.
+        self.acting = acting if acting is not None else threading.Event()
         self.clipboard = ClipboardRule()
 
     # --- the shared wrapper ---------------------------------------------------------------
@@ -166,6 +170,7 @@ class Actions:
 
         with self.lock:
             before = self._foreground_or_none()
+            self.acting.set()
             try:
                 try:
                     if launch:
@@ -175,6 +180,7 @@ class Actions:
                                                     prepare=prepare)
                 finally:
                     self.sender.release_held()  # no-op unless an act was cut short
+                    self.acting.clear()
             except Refused as exc:
                 self._log_refusal(entry, "refused", str(exc))
                 self._give_focus_back(before)
