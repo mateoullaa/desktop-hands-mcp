@@ -92,10 +92,27 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
   `"\r\nCórdoba"`: a stray Enter from approving via Alt+Tab. Fixed with the "Focus return" rule
   in `docs/spec-safety.md` (Mateo's OK, 2026-11-26). Run paused at step 5 of 40.
 - Edge was on the second monitor: off-primary, so the server won't act on it there.
+- After `/mcp` reconnect (new code): focus return passed on every action (Enter only, no
+  Alt+Tab); clipboard read exactly `Córdoba`; `click_element` on the editor passed; screenshot
+  `click` at 100% DPI landed exactly and opened the Edit menu, which stayed open after focus
+  returned. A takeover (mouse moved within 2 min of the last call) latched STOPPED once, as
+  designed.
+- **Known limit (Mateo OK, 2026-11-26):** `click_element` on classic Notepad's menu items
+  (Win32 menu bar) always refuses as stale, though nothing moved. Hypothesis, unverified: the
+  MSAA proxy hands out a new runtime id per query, so re-resolving never matches. The spec's
+  fallback (screenshot `click`) works. Not fixed: the demo runs on Edge. Verify with a
+  read-only probe if it shows up on Edge.
+- **Kill hotkey vs. Handy:** with Handy running (its dictation shortcut is Left Ctrl + Left
+  Alt), Ctrl+Alt+Shift+K latched nothing. With Handy closed, the hotkey latched STOPPED
+  (`hotkey`) at once. A 952-character `type` finishes in about a second, too fast to hit the
+  hotkey mid-type by hand; the mid-type stop stays covered by unit tests.
 
-**Resume here:** rerun step 3's `type` → `ctrl+a` → `ctrl+c` → `read_clipboard`, approving with
-Enter alone. Pass: the clipboard reads exactly `Córdoba`, and Claude Code has focus after each
-call. Then the rest of step 3 (`click_element`, kill hotkey), steps 2, 4, 5 and 6.
+**Resume here (short finish, Mateo 2026-11-26: keep it fast).** Step 3 is done. Kill hotkey
+moved to **Ctrl+Shift+F12** so Handy can keep running. Remaining, in one sitting:
+1. Task 11 (auto mode `ask` + "don't ask again" refusal).
+2. Task 12: Edge on the primary monitor, its startup setting checked, then `/demo`.
+3. Last: press Ctrl+Shift+F12 once with Handy running; pass = STOPPED with reason `hotkey`.
+Step 2 (`live_check_task8.py levels`) is optional.
 
 Machine names (Mateo, 2026-11-22): the notebook and the desktop PC are the two machines.
 Earlier entries that say "PC" mean the notebook.

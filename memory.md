@@ -78,6 +78,17 @@ Format:
   hotkey), check which window has the keyboard at that moment. Verify typed text by reading it
   back exactly (clipboard), not by the status bar or a glance.
 
+## 2026-11-26 — A registered hotkey can still be swallowed by another app
+- What failed: Ctrl+Alt+Shift+K latched nothing on the desktop PC, although `RegisterHotKey`
+  had succeeded (the server started).
+- Root cause: Handy (dictation) listens system-wide for Left Ctrl + Left Alt, the first two
+  keys of the kill combo, and takes the keypress before Windows dispatches the hotkey.
+  Successful registration doesn't prove delivery.
+- Fix: confirmed by quitting Handy (the hotkey then latched at once).
+- How to avoid it next time: test the kill hotkey live at the start of every session and on
+  every machine, before the first action call, and after installing any app with global
+  shortcuts.
+
 ## 2026-11-22 — Tooling: write Python files with the Write/Edit tools, not shell heredocs
 - What failed: a `"\\0"` inside a bash heredoc reached the file as a real NUL byte; a long
   heredoc lost its terminator; `Path.write_text` turned LF files into CRLF on Windows.

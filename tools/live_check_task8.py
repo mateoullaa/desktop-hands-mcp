@@ -1,7 +1,7 @@
 """Task 8 live checks. ACTS ON THE REAL DESKTOP: run only with Mateo present and his OK.
 
     python tools/live_check_task8.py type       # "Córdoba" in Notepad + mouse landing at 125%
-    python tools/live_check_task8.py hotkey     # Ctrl+Alt+Shift+K during a slow 200-char type
+    python tools/live_check_task8.py hotkey     # Ctrl+Shift+F12 during a slow 200-char type
     python tools/live_check_task8.py takeover   # move the mouse during a run
     python tools/live_check_task8.py levels     # read-only: process, integrity, no_capture
 
@@ -158,7 +158,7 @@ def phase_hotkey() -> None:
         sender.type_text(text, stopped=stop.is_set)
         return {}
 
-    print("Typing 200 chars over ~20 s. Press Ctrl+Alt+Shift+K any time during it.")
+    print("Typing 200 chars over ~20 s. Press Ctrl+Shift+F12 any time during it.")
     t0 = time.monotonic()
     try:
         guards.action(row["id"], act)

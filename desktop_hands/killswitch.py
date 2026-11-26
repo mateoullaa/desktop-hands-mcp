@@ -1,4 +1,4 @@
-"""Kill switches: the Ctrl+Alt+Shift+K hotkey thread and the takeover poller. Both latch STOPPED.
+"""Kill switches: the Ctrl+Shift+F12 hotkey thread and the takeover poller. Both latch STOPPED.
 
 Contract: docs/spec-safety.md, "STOPPED (both kill switches latch it)". Pure logic over injected
 APIs (winapi.HotkeyApi and winapi.Win32.cursor_pos for real; tests/fakes.py for tests), so the
@@ -20,10 +20,11 @@ from desktop_hands.state import StopFlag
 log = logging.getLogger("desktop_hands")
 
 MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT = 0x0001, 0x0002, 0x0004, 0x4000
-VK_K = 0x4B
+VK_F12 = 0x7B
+HOTKEY_NAME = "Ctrl+Shift+F12"  # no Alt: Handy (dictation) grabs Left Ctrl + Left Alt (2026-11-26)
 WM_HOTKEY = 0x0312
 HOTKEY_ID = 0x4448  # any id in 0x0000-0xBFFF works for a thread hotkey
-HOTKEY_MODS = MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT
+HOTKEY_MODS = MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT
 REGISTER_TIMEOUT = 5.0
 
 POLL_SECONDS = 0.05
@@ -44,7 +45,7 @@ def _latch(stop: StopFlag, reason: str) -> None:
 
 
 class Hotkey:
-    """RegisterHotKey(Ctrl+Alt+Shift+K) on its own thread, with its own message loop.
+    """RegisterHotKey(Ctrl+Shift+F12) on its own thread, with its own message loop.
 
     `api` is used only from that thread (a thread hotkey posts WM_HOTKEY to the queue of the
     thread that registered it). WM_HOTKEY latches STOPPED and `fired`.
@@ -66,7 +67,7 @@ class Hotkey:
         self._thread.start()
         if not self._registered.wait(timeout) or not self._ok:
             self._closing = True  # the thread exits (or never looped): that is not a death
-            raise KillSwitchError("could not register the kill hotkey Ctrl+Alt+Shift+K "
+            raise KillSwitchError(f"could not register the kill hotkey {HOTKEY_NAME} "
                                   "(another program, or another desktop-hands, holds it)")
 
     def alive(self) -> bool:
@@ -82,7 +83,7 @@ class Hotkey:
     def _run(self) -> None:
         try:
             self._thread_id = self.api.thread_id()
-            self._ok = bool(self.api.register(HOTKEY_ID, HOTKEY_MODS, VK_K))
+            self._ok = bool(self.api.register(HOTKEY_ID, HOTKEY_MODS, VK_F12))
         except Exception:
             log.exception("kill hotkey registration raised")
             self._ok = False

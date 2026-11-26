@@ -10,7 +10,7 @@ from desktop_hands import server
 from desktop_hands import sendinput as si
 from desktop_hands.guards import Refused
 from desktop_hands.killswitch import (HOTKEY_ID, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT,
-                                      TOLERANCE_PX, VK_K, WM_HOTKEY, Hotkey, KillSwitches,
+                                      TOLERANCE_PX, VK_F12, WM_HOTKEY, Hotkey, KillSwitches,
                                       KillSwitchError, Takeover)
 from desktop_hands.sendinput import InputStopped, Sender
 from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
@@ -201,8 +201,8 @@ def test_hotkey_registers_ctrl_alt_shift_k(stop):
     hk = Hotkey(api, stop)
     hk.start()
     try:
-        assert api.registered == [(HOTKEY_ID, MOD_CONTROL | MOD_ALT | MOD_SHIFT | MOD_NOREPEAT,
-                                   VK_K)]
+        assert api.registered == [(HOTKEY_ID, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT,
+                                   VK_F12)]
         assert hk.alive()
     finally:
         hk.close()
@@ -212,7 +212,7 @@ def test_hotkey_registers_ctrl_alt_shift_k(stop):
 
 def test_failed_registration_raises_and_does_not_stop(stop):
     hk = Hotkey(FakeHotkeyApi(register_ok=False), stop)
-    with pytest.raises(KillSwitchError, match="Ctrl\\+Alt\\+Shift\\+K"):
+    with pytest.raises(KillSwitchError, match="Ctrl\\+Shift\\+F12"):
         hk.start()
     assert wait_for(lambda: not hk.alive())
     assert not stop.is_set()

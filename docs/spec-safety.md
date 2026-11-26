@@ -32,7 +32,7 @@ integrity, or if the level can't be read. It also refuses on a settings match or
 
 - A flag file at `~/.desktop-hands/STOPPED`. It survives restarts and blocks every tool. Only
   Mateo resets it, by deleting the file. Never a tool, never Claude.
-- **Hotkey:** `Ctrl+Alt+Shift+K`, registered with `RegisterHotKey` on a background thread with its
+- **Hotkey:** `Ctrl+Shift+F12` (Mateo, 2026-11-26; it was `Ctrl+Alt+Shift+K`, which Handy's Ctrl+Alt dictation shortcut swallowed), registered with `RegisterHotKey` on a background thread with its
   own message loop. If registration fails, the server refuses to start (fail closed).
 - **Takeover detection:** a thread polls `GetCursorPos` about every 50 ms, armed **only during a
   run**. Each time it arms it takes a new baseline. After each of its own `SendInput` moves, the
