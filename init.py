@@ -12,9 +12,29 @@ REQUIRED = [
     "CLAUDE.md", "memory.md", "init.py", "roles/roles.md", "docs/plan.md",
     "docs/spec-tools.md", "docs/spec-safety.md", ".claude/settings.json",
     ".claude/commands/demo.md", "requirements.txt", ".gitignore", ".mcp.json",
-    "desktop_hands/server.py", "desktop_hands/settings_check.py",
+    "desktop_hands/server.py", "desktop_hands/settings_check.py", "tools/guard_stopped.py",
 ]
+GUARD_HOOK = "tools/guard_stopped.py"  # Claude never resets STOPPED (Mateo, 2026-11-26)
 VENV_PYTHON = Path.home() / ".venvs" / "desktop-hands-mcp" / "Scripts" / "python.exe"
+
+
+def _guard_hook_wired(path: Path) -> bool:
+    """A PreToolUse hook covering Bash, PowerShell, Write and Edit runs the STOPPED guard."""
+    import json
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        groups = data["hooks"]["PreToolUse"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    for group in groups if isinstance(groups, list) else []:
+        if not isinstance(group, dict):
+            continue
+        tools = set(str(group.get("matcher", "")).split("|"))
+        commands = [h.get("command", "") for h in group.get("hooks", []) if isinstance(h, dict)]
+        if {"Bash", "PowerShell", "Write", "Edit"} <= tools and any(
+                GUARD_HOOK in str(c) for c in commands):
+            return True
+    return False
 
 
 def main() -> int:
@@ -41,6 +61,9 @@ def main() -> int:
                    if f"{settings_check.SERVER}__{t}" not in ask]
     if missing_ask:
         errors.append(f"project settings.json lacks 'ask' for: {', '.join(missing_ask)}")
+
+    if not _guard_hook_wired(ROOT / ".claude" / "settings.json"):
+        errors.append(f"project settings.json lacks the PreToolUse hook running {GUARD_HOOK}")
 
     tests = ROOT / "tests"
     if tests.is_dir() and any(tests.rglob("test_*.py")):

@@ -99,8 +99,8 @@ class Hotkey:
                 if ret == -1:         # GetMessage error
                     raise OSError("GetMessageW failed")
                 if message == WM_HOTKEY and wparam == HOTKEY_ID:
+                    _latch(self.stop, "hotkey")  # the file first: interrupted() reads it
                     self.fired = True
-                    _latch(self.stop, "hotkey")
                     log.warning("kill hotkey pressed: STOPPED")
         except Exception:
             log.exception("kill hotkey loop failed")
@@ -144,8 +144,15 @@ class Takeover:
 
     # --- the poll, one tick (tests drive this directly) ---
     def poll_once(self) -> None:
-        if self.tripped:
+        if self.stop.is_set():
+            # Stopped (by either switch): stay disarmed until Mateo deletes the file.
+            if self.armed:
+                with self._lock:
+                    self.armed = False
+                    self._accepted = []
             return
+        if self.tripped:
+            self.tripped = False  # Mateo deleted STOPPED: start fresh, next arming re-baselines
         if not self.run_active():
             if self.armed:
                 with self._lock:
@@ -171,8 +178,8 @@ class Takeover:
         self._trip("takeover")
 
     def _trip(self, reason: str) -> None:
-        self.tripped = True
         _latch(self.stop, reason)
+        self.tripped = True
         log.warning("%s: STOPPED", reason)
 
     # --- the thread ---
@@ -200,18 +207,22 @@ class Takeover:
 
 
 class KillSwitches:
-    """Both switches. `interrupted()` is what the Sender asks before every event."""
+    """Both switches. `interrupted()` is what the Sender asks before every event.
 
-    def __init__(self, hotkey: Hotkey, takeover: Takeover) -> None:
+    STOPPED (the file, or memory if it couldn't be written) is the latch: deleting the file
+    unlocks without a reconnect (Mateo, 2026-11-26). A dead switch thread never unlocks."""
+
+    def __init__(self, hotkey: Hotkey, takeover: Takeover, stop: StopFlag) -> None:
         self.hotkey = hotkey
         self.takeover = takeover
+        self.stop = stop
 
     def start(self) -> None:
         self.hotkey.start()   # raises KillSwitchError: refuse to start
         self.takeover.start()
 
     def interrupted(self) -> bool:
-        return (self.hotkey.fired or self.takeover.tripped
+        return (self.stop.is_set()
                 or not self.hotkey.alive() or not self.takeover.alive())
 
     def close(self) -> None:

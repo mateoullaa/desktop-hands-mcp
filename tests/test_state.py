@@ -135,3 +135,24 @@ def test_stopped_file_has_no_screen_content(tmp_path):
     path = tmp_path / "STOPPED"
     StopFlag(path).set("hotkey")
     assert path.read_text(encoding="utf-8").strip().endswith(" hotkey")
+
+
+# --- the file is the source of truth (Mateo, 2026-11-26) -------------------------------------
+
+def test_deleting_the_file_unlocks_the_same_process(tmp_path):
+    """No reconnect: the running server's own flag clears when Mateo deletes the file."""
+    flag = StopFlag(tmp_path / "STOPPED")
+    flag.set("hotkey")
+    assert flag.is_set()
+    os.remove(flag.path)
+    assert not flag.is_set()
+
+
+def test_a_failed_write_still_holds_after_the_file_is_gone(tmp_path):
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x")
+    flag = StopFlag(blocker / "STOPPED")
+    with pytest.raises(OSError):
+        flag.set("takeover")
+    blocker.unlink()  # no file anywhere: memory is the only record, and it holds
+    assert flag.is_set()

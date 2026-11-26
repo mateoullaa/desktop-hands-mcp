@@ -23,7 +23,9 @@ REFUSE_LIMIT = f"step limit reached ({STEP_LIMIT}), reconnect via /mcp"
 class StopFlag:
     """`~/.desktop-hands/STOPPED`. Survives restarts and blocks every tool.
 
-    There is deliberately no clear(): only Mateo resets it, by deleting the file.
+    There is deliberately no clear(): only Mateo resets it, by deleting the file. The file is
+    the source of truth (Mateo, 2026-11-26): deleting it unlocks this process too, with no
+    reconnect. Memory holds the latch only when the file could not be written (fail closed).
     """
 
     def __init__(self, path: Path = STOPPED_PATH) -> None:
@@ -44,13 +46,16 @@ class StopFlag:
     def set(self, reason: str) -> None:
         """Latch STOPPED. `reason` must be technical ("hotkey", "takeover"), never screen content.
 
-        The in-memory latch is set first, so this process stays stopped even if the write fails;
-        the write error is then raised for the caller to log.
+        If the write fails, the in-memory latch keeps this process stopped (until a restart),
+        and the write error is raised for the caller to log.
         """
-        self._set_in_memory = True
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        self.path.write_text(f"{stamp} {reason}\n", encoding="utf-8")
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            self.path.write_text(f"{stamp} {reason}\n", encoding="utf-8")
+        except BaseException:
+            self._set_in_memory = True
+            raise
 
 
 class RunState:

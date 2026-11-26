@@ -223,7 +223,7 @@ def startup_integrity_check(api) -> None:
 def make_kill_switches(api, stop: StopFlag, acting: threading.Event) -> KillSwitches:
     """Takeover is armed only while an action is acting (Mateo, 2026-11-26), not for the whole run."""
     return KillSwitches(Hotkey(api.hotkey_api(), stop),
-                        Takeover(api.cursor_pos, stop, acting.is_set))
+                        Takeover(api.cursor_pos, stop, acting.is_set), stop)
 
 
 def invalidate_ids(shots: ScreenshotStore, elements: ElementStore):

@@ -288,7 +288,7 @@ class CursorUser32(FakeSendInput):
 def switches_rig(tmp_path):
     r = TakeoverRig(tmp_path)
     api = FakeHotkeyApi()
-    ks = KillSwitches(Hotkey(api, r.stop), r.t)
+    ks = KillSwitches(Hotkey(api, r.stop), r.t, r.stop)
     r.t.interval = 0.005
     return r, api, ks
 
@@ -430,3 +430,52 @@ def test_mouse_moves_between_actions_do_not_trip(tmp_path):
     cursor.pos = (950, 500)           # a move during the action still trips
     t.poll_once()
     assert t.tripped and stop.is_set()
+
+
+# --- reset by deleting the file, no reconnect (Mateo, 2026-11-26) ----------------------------
+
+def test_deleting_stopped_unlocks_the_switches_without_a_restart(tmp_path):
+    r, api, ks = switches_rig(tmp_path)
+    ks.start()
+    try:
+        api.push(1, WM_HOTKEY, HOTKEY_ID)
+        assert wait_for(ks.interrupted)
+        r.stop.path.unlink()             # what Mateo does
+        assert wait_for(lambda: not ks.interrupted())
+    finally:
+        ks.close()
+
+
+def test_takeover_rearms_fresh_after_the_file_is_deleted(tmp_path):
+    acting = threading.Event()
+    stop = StopFlag(tmp_path / "STOPPED")
+    cursor = FakeCursor(100, 100)
+    t = Takeover(cursor, stop, acting.is_set)
+    acting.set()
+    t.poll_once()
+    cursor.pos = (300, 300)              # a foreign move during an action
+    t.poll_once()
+    assert t.tripped and stop.is_set()
+    t.poll_once()                        # still stopped: disarmed, nothing more happens
+    assert not t.armed
+    stop.path.unlink()
+    t.poll_once()                        # file gone: a new baseline here, no trip
+    t.poll_once()
+    assert t.armed and not t.tripped and not stop.is_set()
+
+
+def test_a_dead_switch_thread_stays_interrupted_after_the_file_is_deleted(tmp_path):
+    r, api, ks = switches_rig(tmp_path)
+
+    def broken():
+        raise RuntimeError("boom")
+
+    r.t.cursor_pos = broken
+    r.start_run()
+    ks.start()
+    try:
+        assert wait_for(lambda: not r.t.alive())
+        r.stop.path.unlink()
+        assert ks.interrupted()          # a dead switch never unlocks: reconnect needed
+    finally:
+        ks.close()

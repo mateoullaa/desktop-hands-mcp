@@ -98,6 +98,16 @@ Format:
 - How to avoid it next time: before a live run, nothing sensitive in the clipboard. When an
   action opens a dropdown or suggestion list, expect it to show history or clipboard data.
 
+## 2026-11-26 — One latch, one place
+- What failed: resetting STOPPED took two steps (delete the file, then `/mcp` reconnect), five
+  times in one session.
+- Root cause: the latch lived in three places (the file, `StopFlag` memory, and the switches'
+  `fired`/`tripped` flags), and only one of them was Mateo's to clear.
+- Fix: the file is the source of truth; memory only backs a failed write; `interrupted()`
+  reads the flag; a hook keeps Claude's tools off the file.
+- How to avoid it next time: give a safety latch a single owner and a single reset path, and
+  write the record before raising the in-memory signal that other threads read.
+
 ## 2026-11-22 — Tooling: write Python files with the Write/Edit tools, not shell heredocs
 - What failed: a `"\\0"` inside a bash heredoc reached the file as a real NUL byte; a long
   heredoc lost its terminator; `Path.write_text` turned LF files into CRLF on Windows.

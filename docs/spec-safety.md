@@ -32,6 +32,13 @@ integrity, or if the level can't be read. It also refuses on a settings match or
 
 - A flag file at `~/.desktop-hands/STOPPED`. It survives restarts and blocks every tool. Only
   Mateo resets it, by deleting the file. Never a tool, never Claude.
+- **The file is the source of truth (Mateo, 2026-11-26):** deleting it unlocks the running
+  server on its next call, with no reconnect. Memory holds the latch only when the file could
+  not be written (fail closed until restart). A kill-switch thread that died stays locked
+  until a reconnect.
+- **Claude can't reset it:** a `PreToolUse` hook (`tools/guard_stopped.py`, wired in
+  `.claude/settings.json`) blocks any Bash, PowerShell, Write or Edit call that names the file.
+  It guards against accidents, not deliberate evasion; the rule above still binds Claude.
 - **Hotkey:** `Ctrl+Shift+F12` (Mateo, 2026-11-26; it was `Ctrl+Alt+Shift+K`, which Handy's Ctrl+Alt dictation shortcut swallowed), registered with `RegisterHotKey` on a background thread with its
   own message loop. If registration fails, the server refuses to start (fail closed).
 - **Takeover detection:** a thread polls `GetCursorPos` about every 50 ms, armed **only while an action

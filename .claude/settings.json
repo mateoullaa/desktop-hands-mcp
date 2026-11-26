@@ -19,5 +19,18 @@
       "mcp__desktop-hands__launch_app",
       "mcp__desktop-hands__read_clipboard"
     ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/guard_stopped.py\""
+          }
+        ]
+      }
+    ]
   }
 }

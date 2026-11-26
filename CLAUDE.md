@@ -30,6 +30,8 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
   it. `actionlog.py` writes `~/.desktop-hands/logs/<date>/` (JSON only: no titles,
   never a screenshot). `uitree.py` is the pure `ui_tree` / element-id logic; `uia.py` is the only module
   that imports `uiautomation`, and runs every walk on one dedicated COM thread.
+- `tools/guard_stopped.py`: the `PreToolUse` hook (wired in `.claude/settings.json`, checked by
+  `init.py`) that blocks Claude's shell and file tools from touching the STOPPED file.
 - `tools/`: live-check scripts (`live_check_task8.py`). They act on the real desktop: run them
   only with Mateo present and his OK, with the MCP server disconnected.
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's
@@ -59,7 +61,7 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
   every action tool in auto mode (verified 2026-11-26, task 11).
 - Never pick "don't ask again" on a `desktop-hands` prompt. Verified 2026-11-26 (task 11): it adds
   an `allow` entry to `.claude/settings.local.json`, and the next action call refuses, naming
-  it. Remove the entry and `/mcp` reconnect.
+  it. Remove the entry; the check runs on every call, so no reconnect is needed.
 - Approve prompts **with the keyboard**. The mouse is free between calls; moving it while an
   action is running trips STOPPED (takeover is armed only then, since 2026-11-26).
   After each action the server gives focus back to Claude Code (spec "Focus return"), so the
@@ -67,10 +69,12 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
 - Close password managers and confidential windows before a run.
 - Nothing sensitive in the clipboard: Edge's address bar shows it, and the post-action image
   (sent to Claude, never saved to disk) would capture it.
-- Kill hotkey: **Ctrl+Shift+F12** (was Ctrl+Alt+Shift+K until 2026-11-26: Handy swallowed it). Only Mateo resets: he deletes `~/.desktop-hands/STOPPED`, or
-  runs `/mcp` reconnect for the step limit. Claude never resets either, by tool or by shell. A
-  server that latched STOPPED itself also holds it in memory: delete the file **and** `/mcp`
-  reconnect.
+- Kill hotkey: **Ctrl+Shift+F12** (was Ctrl+Alt+Shift+K until 2026-11-26: Handy swallowed it).
+- **Reset STOPPED: Mateo runs `! rm ~/.desktop-hands/STOPPED`. No reconnect** (since
+  2026-11-26). Claude never resets it; a `PreToolUse` hook (`tools/guard_stopped.py`) blocks
+  Claude's shell and file tools from touching it.
+- `/mcp` reconnect is needed only for: the 40-step limit, a code change, or a kill-switch
+  thread that died (the refusal says STOPPED even after the file is deleted).
 - Notepad's startup setting must be "start a new session": `launch_app` refuses a Notepad window
   that opens with old content.
 - Demo: `/demo` (`.claude/commands/demo.md`).
