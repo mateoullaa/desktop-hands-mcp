@@ -33,13 +33,27 @@ log = logging.getLogger("desktop_hands")
 
 WAIT_MAX_SECONDS = 10.0
 
+SERVER_INSTRUCTIONS = (
+    "Windows desktop control (primary monitor only, 40 actions/run). "
+    "Order: list_windows for numeric target_window -> ui_tree before screenshot -> reuse each "
+    "action's returned screenshot_id instead of calling screenshot() again. "
+    "Coordinate tools require a screenshot_id captured with target_window in front (call focus "
+    "first if needed). Never act on NO-INPUT/no_capture windows and never touch "
+    "~/.desktop-hands/STOPPED (only the user deletes STOPPED). Always pass a clear, "
+    "human-readable target description."
+)
+
 
 def build_server(api, guards: Guards, shots: ScreenshotStore, denylist: Denylist,
                  known: KnownWindows, *, actions: Actions, lock: threading.Lock,
                  sleep=anyio.sleep) -> MCPServer:
     """`lock` is the one Actions holds: captures and window listings never interleave with an
     action (sync tools run in worker threads, so calls can arrive concurrently)."""
-    server = MCPServer(name="desktop-hands", log_level="WARNING")
+    server = MCPServer(
+        name="desktop-hands",
+        instructions=SERVER_INSTRUCTIONS,
+        log_level="WARNING",
+    )
 
     def read_only_guard(captures: bool = False) -> None:
         try:

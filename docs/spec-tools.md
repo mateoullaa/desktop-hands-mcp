@@ -89,3 +89,16 @@ Chosen by the task 1 spike (2026-11-20, Edge on a neutral page, depth 8, median 
   filter above trims the extra nodes.
 - Not tried in v1: a UIA `CacheRequest` that fetches a whole subtree in one cross-process call. It
   is the lever if `ui_tree` is ever too slow on heavy pages.
+
+## Server instructions and paired skill
+
+- **Server `instructions` (`desktop_hands/server.py`):** `MCPServer` sets a concise `instructions`
+  string (≤ 800 characters) delivered in the MCP `initialize` response so every connected client
+  gets the core invariants (`list_windows` → `ui_tree` first, reuse post-action `screenshot_id`,
+  `focus` before coordinate tools, never touch NO-INPUT/NO-CAPTURE windows or `STOPPED`) with
+  minimal context overhead.
+- **Paired Agent Skill (`skills/desktop-hands/`):** progressive-disclosure playbook (`SKILL.md`
+  ≤ 150 lines, plus on-demand `references/recovery.md`) covering human-in-the-loop pre-flight
+  checks, 40-step budgeting, real-world Windows fallbacks, and refusal recovery without duplicating
+  tool schemas. Contract-tested against the live server surface and refusal constants in
+  `tests/test_skill.py`.

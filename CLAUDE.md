@@ -32,6 +32,8 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
   that imports `uiautomation`, and runs every walk on one dedicated COM thread.
 - `tools/guard_stopped.py`: the `PreToolUse` hook (wired in `.claude/settings.json`, checked by
   `init.py`) that blocks Claude's shell and file tools from touching the STOPPED file.
+- `skills/desktop-hands/`: paired Agent Skill (`SKILL.md` + on-demand `references/recovery.md`)
+  for portable human-in-the-loop desktop operation; contract-tested in `tests/test_skill.py`.
 - `tools/`: live-check scripts (`live_check_task8.py`). They act on the real desktop: run them
   only with the user present and their OK, with the MCP server disconnected.
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's

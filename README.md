@@ -78,11 +78,46 @@ processes = ["Enpass.exe"]         # password managers not covered by default
 Before a live run: close password managers and confidential windows, keep nothing sensitive in
 the clipboard, and approve prompts with the keyboard. Then try `/demo`.
 
+## Paired skill (MCP + Skill)
+
+The MCP server exposes the tools and enforces hard Win32 guards, but tool schemas alone don't teach
+an agent the human-in-the-loop workflow (pre-flight privacy/clipboard checks, 40-step budgeting,
+when to skip `click_element` on classic Win32 menus, or how to guide recovery after `STOPPED`).
+
+To keep context lean and avoid duplicating schemas, guidance is split into three layers:
+
+1. **Tool schemas & guards (`desktop_hands/`):** parameter contracts, allowlists, and hard refusals.
+2. **MCP server `instructions` (`desktop_hands/server.py`):** ~100 tokens delivered automatically
+   on `initialize` with the universal invariants (`list_windows` → `ui_tree` → reuse post-action
+   `screenshot_id`, never touch `STOPPED`).
+3. **Paired Agent Skill (`skills/desktop-hands/`):** loaded on demand when a task involves live
+   desktop control—`SKILL.md` covers the workflow, and `references/recovery.md` loads only when a
+   refusal hits. Automated tests in `tests/test_skill.py` verify tool names and refusal strings
+   stay in sync with the server.
+
+### Installing the skill
+
+From the repo root (Git Bash):
+
+```bash
+# Claude Code (user-wide, available in any workspace)
+cp -r skills/desktop-hands ~/.claude/skills/desktop-hands
+
+# Antigravity / Gemini CLI / Agent Skills-compatible clients (user-wide)
+cp -r skills/desktop-hands ~/.agents/skills/desktop-hands
+```
+
+**Cross-client safety note:** `SKILL.md` works in any Agent Skills-compatible client, and all Win32
+server guards (kill switches, denylists, focus checks, allowlists, 40-step cap) always run.
+However, `settings_check.py` (blocking `allow` entries on action tools) and `tools/guard_stopped.py`
+(`PreToolUse` hook blocking edits to `STOPPED`) currently cover Claude Code's `.claude/settings*.json`
+only—on other MCP clients, configure manual tool confirmation in the client itself.
+
 ## How it was built
 
 It was built with Claude Code in a Planner → Builder → Reviewer loop (`roles/`), one spec-backed
 task per commit (`docs/plan.md`), with every lesson from a failed review or live run appended to
-`memory.md`. There are 458 unit tests, and all Win32 calls are faked: no test touches the real
+`memory.md`. There are 464 unit tests, and all Win32 calls are faked: no test touches the real
 desktop.
 
 ## Limits (v1)

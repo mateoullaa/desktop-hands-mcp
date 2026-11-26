@@ -12,7 +12,7 @@ from PIL import Image as PILImage
 from desktop_hands.capture import ScreenshotStore
 from desktop_hands.denylist import Config, Denylist
 from desktop_hands.guards import Guards, not_built_yet
-from desktop_hands.server import build_server
+from desktop_hands.server import SERVER_INSTRUCTIONS, build_server
 from desktop_hands.state import REFUSE_STOPPED, RunState, StopFlag
 from desktop_hands.targets import KnownWindows
 from tests.fakes import FakeWin32, FakeWindow, fake_actions
@@ -62,6 +62,18 @@ def test_tool_surface(tmp_path):
     from desktop_hands import settings_check
     read_only = ["list_windows", "screenshot", "ui_tree", "wait"]
     assert sorted(names) == sorted(read_only + list(settings_check.ACTION_TOOLS))
+
+
+def test_server_exposes_concise_instructions(tmp_path):
+    async def go():
+        async with Client(_server(tmp_path)[0]) as client:
+            return client.instructions
+
+    instructions = anyio.run(go)
+    assert instructions == SERVER_INSTRUCTIONS
+    assert 0 < len(instructions) <= 800
+    for term in ("list_windows", "ui_tree", "screenshot_id", "STOPPED"):
+        assert term in instructions
 
 
 def test_every_exposed_action_tool_is_gated_by_ask(tmp_path):

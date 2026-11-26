@@ -13,6 +13,7 @@ REQUIRED = [
     "docs/spec-tools.md", "docs/spec-safety.md", ".claude/settings.json",
     ".claude/commands/demo.md", "requirements.txt", ".gitignore", ".mcp.json",
     "desktop_hands/server.py", "desktop_hands/settings_check.py", "tools/guard_stopped.py",
+    "skills/desktop-hands/SKILL.md", "skills/desktop-hands/references/recovery.md",
 ]
 GUARD_HOOK = "tools/guard_stopped.py"  # Claude never resets STOPPED (2026-11-26)
 VENV_PYTHON = Path.home() / ".venvs" / "desktop-hands-mcp" / "Scripts" / "python.exe"
