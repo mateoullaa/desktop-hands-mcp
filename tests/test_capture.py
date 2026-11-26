@@ -17,7 +17,7 @@ MONITORS = {
     "100%": Rect(0, 0, 1920, 1080),
     "125%": Rect(0, 0, 2560, 1440),
     "150%": Rect(0, 0, 2880, 1800),
-    "125% 1080p": Rect(0, 0, 1920, 1080),  # Mateo's PC: 1536x864 logical without awareness
+    "125% 1080p": Rect(0, 0, 1920, 1080),  # the user's PC: 1536x864 logical without awareness
 }
 EXPECTED = {  # image size per (dpi, size)
     ("100%", "small"): (768, 432), ("100%", "default"): (1280, 720),

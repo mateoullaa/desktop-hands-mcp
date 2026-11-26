@@ -16,15 +16,15 @@ from urllib.parse import unquote
 CONFIG_PATH = Path.home() / ".desktop-hands" / "config.toml"
 REDACTED = "[redacted]"
 REFUSE_NO_CAPTURE = ("NO-CAPTURE: a password manager or confidential window is visible; "
-                     "ask Mateo to minimize or close it")
+                     "ask the user to minimize or close it")
 
 # Password managers by process (lowercase). Others: `[no_capture] processes` in config.toml.
 NO_CAPTURE_PROCESSES = frozenset({"keepass.exe", "keepassxc.exe", "bitwarden.exe", "1password.exe"})
 
 # Case-insensitive substrings of window titles and Explorer paths. They catch browser password
-# pages (no separate process) and password managers missing from the process list.
+# pages (no separate process) and password managers missing from the process list. Your own
+# confidential folder or document names go in `[no_capture] patterns` in config.toml, never here.
 NO_CAPTURE_PATTERNS = (
-    "private-folder",
     "password", "contraseña", "wallet",
     "keepass", "bitwarden", "1password", "lastpass", "dashlane", "nordpass", "proton pass",
     "enpass", "roboform", "keeper",
@@ -158,7 +158,7 @@ class Denylist:
         rule = self.config.no_input_processes.get(process.lower())
         if rule:
             return f"NO-INPUT: {rule} ({process})"
-        # Every NO-CAPTURE window is NO-INPUT too (Mateo, 2026-11-21). Explorer windows never get
+        # Every NO-CAPTURE window is NO-INPUT too (2026-11-21). Explorer windows never get
         # here (refused by class above), so no Shell lookup is needed: pass an empty map.
         if self.is_confidential(hwnd, {}):
             return "NO-INPUT: password manager or confidential window"

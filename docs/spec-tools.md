@@ -65,7 +65,7 @@ step limit is the ceiling. The default perception order is `ui_tree` first, then
 
 - An action returns `{ok, step, steps_left, note, screenshot_id}` plus the small image, unless
   NO-CAPTURE omits it.
-- Refusals are plain strings, so Claude can read them, e.g. `STOPPED, ask Mateo`,
+- Refusals are plain strings, so Claude can read them, e.g. `STOPPED, ask the user`,
   `step limit reached (40), reconnect via /mcp`, `focus check failed: <reason>`,
   `NO-INPUT: <rule>`, `key not allowed: <combo>`.
 

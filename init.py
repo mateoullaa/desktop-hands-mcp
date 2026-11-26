@@ -1,4 +1,4 @@
-"""Pre-flight check. Run `python init.py` before any change. Non-zero exit = stop and ask Mateo."""
+"""Pre-flight check. Run `python init.py` before any change. Non-zero exit = stop and ask the user."""
 
 import subprocess
 import sys
@@ -14,7 +14,7 @@ REQUIRED = [
     ".claude/commands/demo.md", "requirements.txt", ".gitignore", ".mcp.json",
     "desktop_hands/server.py", "desktop_hands/settings_check.py", "tools/guard_stopped.py",
 ]
-GUARD_HOOK = "tools/guard_stopped.py"  # Claude never resets STOPPED (Mateo, 2026-11-26)
+GUARD_HOOK = "tools/guard_stopped.py"  # Claude never resets STOPPED (2026-11-26)
 VENV_PYTHON = Path.home() / ".venvs" / "desktop-hands-mcp" / "Scripts" / "python.exe"
 
 
@@ -77,7 +77,7 @@ def main() -> int:
     if errors:
         for err in errors:
             print(f"FAIL  {err}")
-        print("init.py FAILED — stop and ask Mateo.")
+        print("init.py FAILED — stop and ask the user.")
         return 1
     print("init.py OK")
     return 0

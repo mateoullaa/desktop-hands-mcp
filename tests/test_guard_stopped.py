@@ -26,7 +26,7 @@ def run(payload) -> subprocess.CompletedProcess:
 ])
 def test_blocks_anything_naming_the_stopped_file(tool, field, value):
     result = run({"tool_name": tool, "tool_input": {field: value}})
-    assert result.returncode == 2 and "Mateo's to reset" in result.stderr
+    assert result.returncode == 2 and "the user's to reset" in result.stderr
 
 
 @pytest.mark.parametrize("payload", [

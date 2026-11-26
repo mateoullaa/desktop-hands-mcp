@@ -16,15 +16,15 @@ STOPPED_PATH = Path.home() / ".desktop-hands" / "STOPPED"
 STEP_LIMIT = 40
 RUN_IDLE_SECONDS = 120.0
 
-REFUSE_STOPPED = "STOPPED, ask Mateo"
+REFUSE_STOPPED = "STOPPED, ask the user"
 REFUSE_LIMIT = f"step limit reached ({STEP_LIMIT}), reconnect via /mcp"
 
 
 class StopFlag:
     """`~/.desktop-hands/STOPPED`. Survives restarts and blocks every tool.
 
-    There is deliberately no clear(): only Mateo resets it, by deleting the file. The file is
-    the source of truth (Mateo, 2026-11-26): deleting it unlocks this process too, with no
+    There is deliberately no clear(): only the user resets it, by deleting the file. The file is
+    the source of truth (2026-11-26): deleting it unlocks this process too, with no
     reconnect. Memory holds the latch only when the file could not be written (fail closed).
     """
 

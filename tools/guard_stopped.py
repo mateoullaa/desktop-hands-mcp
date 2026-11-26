@@ -1,12 +1,12 @@
-"""PreToolUse hook: Claude never touches ~/.desktop-hands/STOPPED. Only Mateo resets it.
+"""PreToolUse hook: Claude never touches ~/.desktop-hands/STOPPED. Only the user resets it.
 
-Wired in .claude/settings.json for Bash, PowerShell, Write and Edit (Mateo, 2026-11-26). Reads the
+Wired in .claude/settings.json for Bash, PowerShell, Write and Edit (2026-11-26). Reads the
 hook's JSON from stdin; exits 2 (block, the message goes back to Claude) when the command or file
 path names both `.desktop-hands` and `STOPPED`. Reading the reason stays possible through the
 Read tool, which this hook does not match.
 
 A guard against accidents, not against deliberate evasion: the rule in CLAUDE.md still applies.
-Mateo's own `! rm ...` runs outside the tool layer. Stdlib only.
+The user's own `! rm ...` runs outside the tool layer. Stdlib only.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import sys
 
-MESSAGE = ("blocked: ~/.desktop-hands/STOPPED is Mateo's to reset. Ask him to run "
+MESSAGE = ("blocked: ~/.desktop-hands/STOPPED is the user's to reset. Ask them to run "
            "`! rm ~/.desktop-hands/STOPPED`.")
 
 

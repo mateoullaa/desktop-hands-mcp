@@ -82,7 +82,7 @@ def make_focus(api, sleep: Callable[[float], None] = time.sleep,
 
 
 def own_integrity_refusal(api) -> str | None:
-    """Startup (Mateo, 2026-11-21): the server must not run elevated. Unreadable fails closed."""
+    """Startup (2026-11-21): the server must not run elevated. Unreadable fails closed."""
     level = api.own_integrity_level()
     if level is None:
         return "can't read the server's own integrity level"

@@ -6,7 +6,7 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
 
 ## Session start (in this order)
 
-1. `python init.py`. If it fails: **stop, don't continue, ask Mateo.**
+1. `python init.py`. If it fails: **stop, don't continue, ask the user.**
 2. Read `memory.md` and apply its lessons.
 3. Where we left off: `git log --oneline -15` plus `docs/plan.md`. This is a lightweight harness
    (no `PROGRESS.md`): a task is done when its `task N:` commit exists.
@@ -33,7 +33,7 @@ Personal hobby project. Specs: `docs/spec-tools.md`, `docs/spec-safety.md`. Plan
 - `tools/guard_stopped.py`: the `PreToolUse` hook (wired in `.claude/settings.json`, checked by
   `init.py`) that blocks Claude's shell and file tools from touching the STOPPED file.
 - `tools/`: live-check scripts (`live_check_task8.py`). They act on the real desktop: run them
-  only with Mateo present and his OK, with the MCP server disconnected.
+  only with the user present and their OK, with the MCP server disconnected.
 - `tests/`: pytest, with the Win32 fakes in `tests/fakes.py`. `init.py` runs them with the venv's
   Python.
 - `.mcp.json`: launches the venv's Python with `-m desktop_hands`, so start Claude Code from the
@@ -49,13 +49,13 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
 - **English everywhere:** conversation, code, comments, `.md` files, commits.
 - **The server never writes to stdout** (it breaks stdio MCP). Log to stderr or to a file.
 - **Unit tests never touch the real desktop.** Win32 calls are mocked. A live run (the server
-  acting on the real screen) happens only with Mateo present and after his OK.
+  acting on the real screen) happens only with the user present and after their OK.
 - **Never store screen content.** No window titles, page text or screenshots in `memory.md`,
   commits or any repo file. Lessons are technical only.
 - **Specs are the source of truth.** Changing a safety rule in `docs/spec-safety.md` needs
-  Mateo's OK first.
+  the user's OK first.
 
-## Live runs (Mateo's rules)
+## Live runs (the user's rules)
 
 - Never run with `--dangerously-skip-permissions`. Auto mode is fine: `ask` still prompts on
   every action tool in auto mode (verified 2026-11-26, task 11).
@@ -70,7 +70,7 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
 - Nothing sensitive in the clipboard: Edge's address bar shows it, and the post-action image
   (sent to Claude, never saved to disk) would capture it.
 - Kill hotkey: **Ctrl+Shift+F12** (was Ctrl+Alt+Shift+K until 2026-11-26: Handy swallowed it).
-- **Reset STOPPED: Mateo runs `! rm ~/.desktop-hands/STOPPED`. No reconnect** (since
+- **Reset STOPPED: the user runs `! rm ~/.desktop-hands/STOPPED`. No reconnect** (since
   2026-11-26). Claude never resets it; a `PreToolUse` hook (`tools/guard_stopped.py`) blocks
   Claude's shell and file tools from touching it.
 - `/mcp` reconnect is needed only for: the 40-step limit, a code change, or a kill-switch
@@ -82,11 +82,6 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
 ## Skills, agents, MCP: on demand only
 
 - MCP know-how: the global skill `anthropic-skills:mcp-builder`.
-- Local catalog (Claude-Plugins), resolved on the notebook as
-  `<local path>`. On another machine, re-resolve in this
-  order, first hit wins, never guess: `$CLAUDE_PLUGINS_DIR`; the first ancestor holding
-  `<catalog dir>`; `<local path>`;
-  `<local path>`.
 - Install only a matched item, project-scoped (`.claude/skills/` or `.claude/agents/`), after OK.
 - Non-Markdown documents (PDF, DOCX, XLSX) are converted with MarkItDown through
   `tools/convert_to_markdown.py` (create it the first time one appears), never read as raw bytes.
@@ -100,7 +95,6 @@ task. A failure means a fix loop plus a lesson appended to `memory.md`, and no a
 ## Git and machines
 
 - No Stop hook: commit by hand, one `task N: ...` commit per task that passes the Reviewer.
-- At the end of every session: propose `git push origin main` (private remote) and run it only with
-  Mateo's OK.
-- Two machines: the notebook and the desktop PC. Venv:
-  `%USERPROFILE%\.venvs\desktop-hands-mcp`, outside OneDrive, one per machine.
+- At the end of every session: propose `git push origin main` and run it only with the user's OK.
+- Venv: `%USERPROFILE%\.venvs\desktop-hands-mcp`, outside any synced folder, one per machine.
+- Git author email: the GitHub noreply address (set in this repo's `.git/config`).

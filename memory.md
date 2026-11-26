@@ -1,6 +1,6 @@
 # memory.md — lessons log
 
-Written by the review loop (and Mateo's corrections), never filled in by hand. Read at the start of
+Written by the review loop (and the user's corrections), never filled in by hand. Read at the start of
 every session. Technical lessons only — never screen content or window titles.
 
 Format:
@@ -60,7 +60,7 @@ Format:
   The next planned steps (`type`, `ctrl+a`, `ctrl+c`) would have edited and copied it.
 - Root cause: Windows 11 Notepad restores the previous session's tabs on start. The spec and
   the fakes assumed a launched app opens empty.
-- Fix: run stopped; both copies of the image deleted with Mateo's OK; Notepad set to start a new
+- Fix: run stopped; both copies of the image deleted with the user's OK; Notepad set to start a new
   session. Code (approved): `launch_app` notepad refuses unless UIA shows one empty document in
   two consecutive checks, before the id is recorded and before any image.
 - How to avoid it next time: never assume an app's starting state. Check it (empty document,
@@ -91,10 +91,10 @@ Format:
 
 ## 2026-11-26 — An app can show the clipboard on screen
 - What failed: in the demo, `ctrl+l` in Edge opened the address-bar dropdown, which suggests
-  the clipboard's text; the post-action image captured a personal note Mateo had copied.
+  the clipboard's text; the post-action image captured a personal note the user had copied.
 - Root cause: the NO-CAPTURE rules look at windows, not at what an app chooses to display.
   The clipboard is screen content once an app shows it.
-- Fix: none in code yet; the image was reported to Mateo.
+- Fix: none in code yet; the image was reported to the user.
 - How to avoid it next time: before a live run, nothing sensitive in the clipboard. When an
   action opens a dropdown or suggestion list, expect it to show history or clipboard data.
 
@@ -102,7 +102,7 @@ Format:
 - What failed: resetting STOPPED took two steps (delete the file, then `/mcp` reconnect), five
   times in one session.
 - Root cause: the latch lived in three places (the file, `StopFlag` memory, and the switches'
-  `fired`/`tripped` flags), and only one of them was Mateo's to clear.
+  `fired`/`tripped` flags), and only one of them was the user's to clear.
 - Fix: the file is the source of truth; memory only backs a failed write; `interrupted()`
   reads the flag; a hook keeps Claude's tools off the file.
 - How to avoid it next time: give a safety latch a single owner and a single reset path, and

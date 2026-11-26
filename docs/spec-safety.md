@@ -5,7 +5,7 @@ and the kill switches. The denylists are defense in depth, accepted as imperfect
 
 ## Guard order (every action call, before anything else)
 
-1. STOPPED is set? Refuse: `STOPPED, ask Mateo`.
+1. STOPPED is set? Refuse: `STOPPED, ask the user`.
 2. Settings check (below) finds a match? Refuse, naming the entry.
 3. Step limit is latched? Refuse.
 4. Count the step (steps 41 and later latch and refuse). Start or extend the run.
@@ -17,7 +17,7 @@ and the kill switches. The denylists are defense in depth, accepted as imperfect
 
 Read-only tools apply only rule 1 and NO-CAPTURE.
 
-**Startup (Mateo, 2026-11-21):** the server refuses to start if its own token is High or System
+**Startup (2026-11-21):** the server refuses to start if its own token is High or System
 integrity, or if the level can't be read. It also refuses on a settings match or a malformed
 `config.toml` (below).
 
@@ -31,27 +31,27 @@ integrity, or if the level can't be read. It also refuses on a settings match or
 ## STOPPED (both kill switches latch it)
 
 - A flag file at `~/.desktop-hands/STOPPED`. It survives restarts and blocks every tool. Only
-  Mateo resets it, by deleting the file. Never a tool, never Claude.
-- **The file is the source of truth (Mateo, 2026-11-26):** deleting it unlocks the running
+  the user resets it, by deleting the file. Never a tool, never Claude.
+- **The file is the source of truth (2026-11-26):** deleting it unlocks the running
   server on its next call, with no reconnect. Memory holds the latch only when the file could
   not be written (fail closed until restart). A kill-switch thread that died stays locked
   until a reconnect.
 - **Claude can't reset it:** a `PreToolUse` hook (`tools/guard_stopped.py`, wired in
   `.claude/settings.json`) blocks any Bash, PowerShell, Write or Edit call that names the file.
   It guards against accidents, not deliberate evasion; the rule above still binds Claude.
-- **Hotkey:** `Ctrl+Shift+F12` (Mateo, 2026-11-26; it was `Ctrl+Alt+Shift+K`, which Handy's Ctrl+Alt dictation shortcut swallowed), registered with `RegisterHotKey` on a background thread with its
+- **Hotkey:** `Ctrl+Shift+F12` (2026-11-26; it was `Ctrl+Alt+Shift+K`, which Handy's Ctrl+Alt dictation shortcut swallowed), registered with `RegisterHotKey` on a background thread with its
   own message loop. If registration fails, the server refuses to start (fail closed).
 - **Takeover detection:** a thread polls `GetCursorPos` about every 50 ms, armed **only while an action
-  acts** (from the guards to the end of the act; Mateo, 2026-11-26: armed for the whole run, it
-  latched STOPPED three times while Mateo used the mouse between calls). Each time it arms it takes a new baseline. After each of its own `SendInput` moves, the
+  acts** (from the guards to the end of the act; 2026-11-26: armed for the whole run, it
+  latched STOPPED three times while the user used the mouse between calls). Each time it arms it takes a new baseline. After each of its own `SendInput` moves, the
   server records the expected cursor position. Movement it didn't cause (beyond a few px of
   tolerance) writes STOPPED. A `WH_MOUSE_LL` hook (`LLMHF_INJECTED`) is the fallback only if tests
   show false positives.
-- **Kill switches fail closed (Mateo, 2026-11-22):**
+- **Kill switches fail closed (2026-11-22):**
   - A hotkey or takeover thread that dies (outside a clean shutdown) writes STOPPED.
   - A cursor position that can't be read during a run (UAC prompt, lock screen) writes STOPPED.
   - No input event is sent while either kill switch is not running.
-  - **The only exception: releasing what is held (Mateo, 2026-11-22).** An action cut short by a
+  - **The only exception: releasing what is held (2026-11-22).** An action cut short by a
     kill switch, a blocked `SendInput` or lost focus sends key-up and button-up for everything it
     still holds, newest first, so Ctrl or a mouse button is never left down. If a mouse button is
     held, one Esc press goes first, so an interrupted drag is cancelled instead of dropped into
@@ -79,7 +79,7 @@ integrity, or if the level can't be read. It also refuses on a settings match or
   `GetClipboardSequenceNumber`. `read_clipboard` returns text only (max 2,000 characters) and
   refuses if nothing was recorded in this run or the number has changed since.
 
-## Action-tool rules (Mateo, 2026-11-22)
+## Action-tool rules (2026-11-22)
 
 Each of these only adds refusals to the rules above.
 
@@ -92,7 +92,7 @@ Each of these only adds refusals to the rules above.
   window yet). It starts apps by absolute path only: Notepad from `%SystemRoot%\System32`, and
   Edge from its App Paths entry, which must end in `msedge.exe`. It waits up to 10 s for a new
   window of that app and returns its id.
-- **A new Notepad window must be empty (Mateo, 2026-11-22).** Windows 11 Notepad can restore
+- **A new Notepad window must be empty (2026-11-22).** Windows 11 Notepad can restore
   an old session. Before the id is handed out and before any image is taken, UIA must show at
   most one tab and an on-screen editor holding only whitespace, in two consecutive checks
   within about 3 s. Text, a second tab, or no confirmation means `launch_app` refuses with no
@@ -137,11 +137,11 @@ Each of these only adds refusals to the rules above.
 - The action log keeps only the length of `type` text and of clipboard text. A log write never
   raises.
 
-## Focus return (Mateo, 2026-11-26)
+## Focus return (2026-11-26)
 
 After an action call (after its post-action image), and after a refusal or error, the server
 brings back the window that was in front when the call started, normally Claude Code. That way
-the next approval prompt has the keyboard, and a key Mateo presses for it can't land in the
+the next approval prompt has the keyboard, and a key the user presses for it can't land in the
 target. Found in the first live run on the desktop PC: the target stayed in front, approving
 took Alt+Tab + Enter, and a stray Enter reached Notepad.
 
@@ -164,12 +164,13 @@ took Alt+Tab + Enter, and a stray Enter reached Notepad.
   detecting focus on the address bar has the same UIA problem as VS Code's terminal), Task Manager,
   the desktop and the taskbar. Match by process and window class, never by localized title alone.
 - Terminals are NO-INPUT only: Claude Code runs in one and must stay visible.
-- **Every NO-CAPTURE window is NO-INPUT too** (Mateo, 2026-11-21): no typing or clicking into a
+- **Every NO-CAPTURE window is NO-INPUT too** (2026-11-21): no typing or clicking into a
   password manager, a browser password page or a confidential window.
 - **Confidential detection:** Explorer windows by real path (`Shell.Application` → `LocationURL`),
-  other windows by a title match on `private-folder`, plus extra patterns from
-  `~/.desktop-hands/config.toml` (not versioned, outside OneDrive).
-- **Password managers** (Mateo, 2026-11-21: usable by anyone, whatever manager they run). By
+  other windows by title patterns from `~/.desktop-hands/config.toml` (not versioned, outside
+  the repo and any synced folder). Personal folder names live only there, never in the code
+  (2026-11-26).
+- **Password managers** (2026-11-21: usable by anyone, whatever manager they run). By
   process: KeePass, KeePassXC, Bitwarden, 1Password. By case-insensitive title/path substring:
   `password`, `contraseña`, `wallet` (browser password pages, which have no process of their own)
   and the common product names (KeePass, Bitwarden, 1Password, LastPass, Dashlane, NordPass,
@@ -200,6 +201,6 @@ before every action call (a match means the call refuses). Either way, name the 
 ## Action log
 
 One JSON file per action at `~/.desktop-hands/logs/<date>/`, outside the repo and OneDrive.
-**Screenshots are never written to disk (Mateo, 2026-11-26):** an app can show private data on
+**Screenshots are never written to disk (2026-11-26):** an app can show private data on
 screen (Edge's address bar shows the clipboard), and a saved image would keep it. The image still
 goes to Claude in the tool result. There is no automatic rotation in v1.

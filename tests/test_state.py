@@ -110,7 +110,7 @@ def test_stopped_only_cleared_by_deleting_the_file(tmp_path):
     path = tmp_path / "STOPPED"
     assert not hasattr(StopFlag, "clear") and not hasattr(StopFlag, "reset")
     StopFlag(path).set("takeover")
-    os.remove(path)  # what Mateo does
+    os.remove(path)  # what the user does
     assert not StopFlag(path).is_set()
 
 
@@ -137,10 +137,10 @@ def test_stopped_file_has_no_screen_content(tmp_path):
     assert path.read_text(encoding="utf-8").strip().endswith(" hotkey")
 
 
-# --- the file is the source of truth (Mateo, 2026-11-26) -------------------------------------
+# --- the file is the source of truth (2026-11-26) -------------------------------------
 
 def test_deleting_the_file_unlocks_the_same_process(tmp_path):
-    """No reconnect: the running server's own flag clears when Mateo deletes the file."""
+    """No reconnect: the running server's own flag clears when the user deletes the file."""
     flag = StopFlag(tmp_path / "STOPPED")
     flag.set("hotkey")
     assert flag.is_set()

@@ -65,7 +65,7 @@ def test_arms_with_a_baseline_then_a_foreign_move_trips(rig):
     rig.t.poll_once()
     assert rig.t.armed and not rig.t.tripped
     rig.t.poll_once()  # still where it was: fine
-    rig.cursor.pos = (700, 360)  # Mateo moves the mouse
+    rig.cursor.pos = (700, 360)  # the user moves the mouse
     rig.t.poll_once()
     assert rig.t.tripped and rig.stop.is_set() and rig.reason() == "takeover"
 
@@ -76,7 +76,7 @@ def test_rebaselines_each_time_it_arms(rig):
     rig.clock.advance(121)  # the run ends
     rig.t.poll_once()
     assert not rig.t.armed
-    rig.cursor.pos = (1500, 900)  # Mateo uses the mouse between runs
+    rig.cursor.pos = (1500, 900)  # the user uses the mouse between runs
     rig.t.poll_once()
     rig.start_run()
     rig.t.poll_once()  # arms at the new position
@@ -327,7 +327,7 @@ def test_foreign_move_stops_the_sender(tmp_path):
     r.start_run()
     r.t.poll_once()
     sender.move(500, 500, W, H)
-    r.cursor.pos = (520, 480)  # Mateo grabs the mouse
+    r.cursor.pos = (520, 480)  # the user grabs the mouse
     r.t.poll_once()
     with pytest.raises(InputStopped):
         sender.send(si.button_events("left"))
@@ -407,8 +407,8 @@ def test_main_wires_the_kill_switches_before_serving():
     assert "expect_move=switches.takeover.expect" in source
 
 
-# --- armed only while acting (Mateo, 2026-11-26) ---------------------------------------------
-# Live 2026-11-26: the run-long arming latched STOPPED three times while Mateo read a reply
+# --- armed only while acting (2026-11-26) ---------------------------------------------
+# Live 2026-11-26: the run-long arming latched STOPPED three times while the user read a reply
 # between calls, when the server was sending nothing.
 
 def test_mouse_moves_between_actions_do_not_trip(tmp_path):
@@ -421,7 +421,7 @@ def test_mouse_moves_between_actions_do_not_trip(tmp_path):
     assert t.armed
     acting.clear()                    # the action ended
     t.poll_once()
-    cursor.pos = (900, 500)           # Mateo uses the mouse between calls
+    cursor.pos = (900, 500)           # the user uses the mouse between calls
     t.poll_once()
     assert not t.armed and not stop.is_set()
     acting.set()                      # next action: a new baseline, no trip
@@ -432,7 +432,7 @@ def test_mouse_moves_between_actions_do_not_trip(tmp_path):
     assert t.tripped and stop.is_set()
 
 
-# --- reset by deleting the file, no reconnect (Mateo, 2026-11-26) ----------------------------
+# --- reset by deleting the file, no reconnect (2026-11-26) ----------------------------
 
 def test_deleting_stopped_unlocks_the_switches_without_a_restart(tmp_path):
     r, api, ks = switches_rig(tmp_path)
@@ -440,7 +440,7 @@ def test_deleting_stopped_unlocks_the_switches_without_a_restart(tmp_path):
     try:
         api.push(1, WM_HOTKEY, HOTKEY_ID)
         assert wait_for(ks.interrupted)
-        r.stop.path.unlink()             # what Mateo does
+        r.stop.path.unlink()             # what the user does
         assert wait_for(lambda: not ks.interrupted())
     finally:
         ks.close()

@@ -18,11 +18,11 @@ lightweight harness: there is no `PROGRESS.md` to update.
 - Write the test for the task's success criterion whenever it can be tested: the Reviewer needs
   something concrete to check.
 - **Mock Win32 in unit tests.** Anything that would move the real mouse, press real keys or focus
-  real windows is a *live* check: describe it and run it only with Mateo's OK and Mateo present.
+  real windows is a *live* check: describe it and run it only with the user's OK and the user present.
 - Never re-run something metered or with real-world effect (a live run, a `/demo`) to debug a
   failure without asking first.
 - If a task adds a standing tool, a top-level folder or a rule, edit `CLAUDE.md` in the same task.
-- If a failure traces back to `docs/spec-*.md` being wrong, propose the spec fix to Mateo; never
+- If a failure traces back to `docs/spec-*.md` being wrong, propose the spec fix to the user; never
   rewrite a spec silently.
 
 ## Reviewer

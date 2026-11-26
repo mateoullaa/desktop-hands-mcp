@@ -62,10 +62,10 @@ REFUSE_NOT_IN_FRONT = ("screenshot_id was taken while target_window was not in f
 REFUSE_NO_COPY = "read_clipboard: no ctrl+c or ctrl+x by the agent in this run"
 REFUSE_CLIP_CHANGED = "read_clipboard: the clipboard changed since the agent's copy"
 REFUSE_NOTEPAD_CONTENT = ("launch_app: Notepad opened with existing content (a restored session "
-                          "or file). Don't touch that window: ask Mateo to close it and set "
+                          "or file). Don't touch that window: ask the user to close it and set "
                           "Notepad to start a new session")
 REFUSE_NOTEPAD_UNKNOWN = ("launch_app: couldn't confirm that Notepad opened an empty document. "
-                          "Don't touch that window: ask Mateo to check it")
+                          "Don't touch that window: ask the user to check it")
 BLANK_POLLS = 12          # editor checks after a Notepad launch, LAUNCH_POLL apart
 BLANK_NEEDED = 2          # consecutive blank results before the window counts as empty
 
@@ -151,7 +151,7 @@ class Actions:
         self.sleep = sleep
         self.settle = settle
         # Set from the guards until the act ends: the takeover poller is armed only then
-        # (Mateo, 2026-11-26), so Mateo can use the mouse between calls.
+        # (2026-11-26), so the user can use the mouse between calls.
         self.acting = acting if acting is not None else threading.Event()
         self.clipboard = ClipboardRule()
 
@@ -219,7 +219,7 @@ class Actions:
             return None
 
     def _give_focus_back(self, before: int | None) -> str | None:
-        """Focus return (Mateo, 2026-11-26): after an action (and its post-action image), put
+        """Focus return (2026-11-26): after an action (and its post-action image), put
         back the window that was in front when the call started, normally Claude Code, so the
         next approval prompt has the keyboard and a keystroke meant for it can't land in the
         target. Uses set_foreground only (AttachThreadInput): no input event is sent. Skipped
@@ -385,7 +385,7 @@ class Actions:
                 if seq is None:
                     note += "; the clipboard did not change (nothing selected?)"
                 elif not self._clipboard_owned_by(target_window):
-                    # Someone else copied in the same moment (Mateo, a password manager): that
+                    # Someone else copied in the same moment (the user, a password manager): that
                     # content is not the agent's copy, so read_clipboard won't return it.
                     note += "; the clipboard changed, but not from target_window: not recorded"
                 else:

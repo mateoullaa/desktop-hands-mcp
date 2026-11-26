@@ -7,11 +7,19 @@ from desktop_hands.windows import list_windows
 from tests.fakes import FakeWin32, FakeWindow
 
 EXPLORER = dict(process="explorer.exe", class_name="CabinetWClass", pid=900)
+# A confidential folder name, as a user would add it in config.toml.
+PRIVATE = Config(no_capture_patterns=dl.NO_CAPTURE_PATTERNS + ("private-folder",))
 
 
 def _deny(windows, explorer=None, config=None):
     api = FakeWin32(windows, explorer=explorer)
-    return api, Denylist(api, config or Config())
+    return api, Denylist(api, config or PRIVATE)
+
+
+def test_folder_names_come_from_config_not_the_code():
+    window = [FakeWindow(1, title="notes - private-folder - Notepad", process="notepad.exe")]
+    assert not _deny(window, config=Config())[1].is_confidential(1, {})
+    assert _deny(window)[1].is_confidential(1, {})
 
 
 # --- NO-CAPTURE detection -----------------------------------------------------------------
@@ -190,7 +198,7 @@ def test_config_adds_to_defaults(tmp_path):
     path.write_text('[no_capture]\npatterns = ["MyBank"]\nprocesses = ["Enpass.exe"]\n'
                     '[no_input]\nprocesses = ["Slack.exe"]\n', encoding="utf-8-sig")
     c = load_config(path)
-    assert "mybank" in c.no_capture_patterns and "private-folder" in c.no_capture_patterns
+    assert "mybank" in c.no_capture_patterns and "password" in c.no_capture_patterns
     assert {"enpass.exe", "keepass.exe"} <= c.no_capture_processes
     assert c.no_input_processes["slack.exe"] == "config.toml"
     assert c.no_input_processes["explorer.exe"] == "Explorer/shell"  # defaults can't be removed

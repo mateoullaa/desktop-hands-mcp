@@ -1,4 +1,4 @@
-"""Task 8 live checks. ACTS ON THE REAL DESKTOP: run only with Mateo present and his OK.
+"""Task 8 live checks. ACTS ON THE REAL DESKTOP: run only with the user present and their OK.
 
     python tools/live_check_task8.py type       # "Córdoba" in Notepad + mouse landing at 125%
     python tools/live_check_task8.py hotkey     # Ctrl+Shift+F12 during a slow 200-char type
@@ -9,7 +9,7 @@ Before a run: close every Notepad window, password managers and confidential win
 the MCP server disconnected (it holds the hotkey, so registration here would fail). The input
 phases go through the real server code: the guard pipeline (rules 1-6, so the focus check uses
 AttachThreadInput), the kill switches and the tagged Sender. They type only into a new empty
-file under %TEMP%. Never prints window titles or paths. Never clears STOPPED: Mateo deletes
+file under %TEMP%. Never prints window titles or paths. Never clears STOPPED: the user deletes
 ~/.desktop-hands/STOPPED himself.
 """
 
@@ -60,7 +60,7 @@ def notepad_rows(api, denylist) -> list[dict]:
 def setup():
     stop = StopFlag()
     if stop.is_set():
-        fail(f"STOPPED is set. Mateo: delete {stop.path} first.")
+        fail(f"STOPPED is set. User: delete {stop.path} first.")
     refusal = settings_check.refusal()
     if refusal:
         fail(refusal)
@@ -142,7 +142,7 @@ def phase_type() -> None:
     print(f"mouse normalization: {'PASS' if ok else 'CHECK'}")
     print(f"takeover tripped by our own moves: {switches.takeover.tripped} (want False)")
     print(f"STOPPED: {stop.is_set()} (want False)")
-    print("Mateo: Notepad should read exactly: Córdoba. Close it without saving.")
+    print("User: Notepad should read exactly: Córdoba. Close it without saving.")
     switches.close()
 
 
@@ -171,9 +171,9 @@ def phase_hotkey() -> None:
         guards.action(row["id"], lambda: {})
         fail("the next call was not refused")
     except Refused as exc:
-        print(f"next call refused: {exc}  (want: STOPPED, ask Mateo)")
+        print(f"next call refused: {exc}  (want: STOPPED, ask the user)")
     print(f"STOPPED file exists: {stop.path.exists()}")
-    print(f"Mateo: close Notepad without saving, then delete {stop.path} yourself.")
+    print(f"User: close Notepad without saving, then delete {stop.path} yourself.")
     switches.close()
 
 
@@ -188,7 +188,7 @@ def phase_takeover() -> None:
     print("Run started. Wait 2 s, then move the mouse (within 30 s).")
     time.sleep(2.0)
     if switches.takeover.tripped:
-        fail("tripped before Mateo moved the mouse (false positive)")
+        fail("tripped before the user moved the mouse (false positive)")
     end = time.monotonic() + 30
     while time.monotonic() < end and not switches.takeover.tripped:
         time.sleep(0.05)
@@ -200,7 +200,7 @@ def phase_takeover() -> None:
         fail("the next call was not refused")
     except Refused as exc:
         print(f"next call refused: {exc}")
-    print(f"Mateo: close Notepad without saving, then delete {stop.path} yourself.")
+    print(f"User: close Notepad without saving, then delete {stop.path} yourself.")
     switches.close()
 
 

@@ -1,7 +1,7 @@
 # Plan — v1
 
 Owned by the Planner. A task is done when its `task N: ...` commit exists (no `PROGRESS.md`).
-"Live" = acts on the real desktop: Mateo present, with his OK.
+"Live" = acts on the real desktop: the user present, with their OK.
 
 | # | Task | Success criterion |
 |---|---|---|
@@ -27,39 +27,39 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
   after a tagged move. Takeover detection (task 8) needs this expected position anyway.
 - `set_foreground` via `AttachThreadInput` actually beats the foreground lock when Claude Code
   (VS Code) is in front. If it doesn't, the spec's other option (a tagged Alt tap) sends a key
-  to the front window: propose it to Mateo before using it.
+  to the front window: propose it to the user before using it.
 - The browser password-page title patterns (`password`, `contraseña`, `wallet`) match Edge's
   real password page titles on this PC: open it, `list_windows` shows it redacted.
 - Reading the integrity level of a real High-integrity process (none was open in task 7).
 - The task 8 live checks in the table: "Córdoba" in Notepad; the hotkey during a 200-char
   `type`.
 
-## Task 8 live session (2026-11-22, PC, Mateo present, `tools/live_check_task8.py`)
+## Task 8 live session (2026-11-22, PC, the user present, `tools/live_check_task8.py`)
 
 - `type`: guard pipeline passed; `AttachThreadInput` beat the foreground lock with Claude Code in
   front; 4 of 4 tagged moves landed at (0, 0) px off at 125%; own moves did not trip takeover;
-  Notepad read exactly "Córdoba" (Mateo confirmed).
+  Notepad read exactly "Córdoba" (the user confirmed).
 - `hotkey`: Ctrl+Alt+Shift+K during a paced 200-char `type` stopped it at the next event (204 of
-  400 sent), latched STOPPED on disk, and the next call returned `STOPPED, ask Mateo`. Only
+  400 sent), latched STOPPED on disk, and the next call returned `STOPPED, ask the user`. Only
   digits landed in Notepad: holding the modifiers injected nothing stray.
-- `takeover`: no false positive while idle in a run; Mateo's mouse move latched STOPPED and the
+- `takeover`: no false positive while idle in a run; the user's mouse move latched STOPPED and the
   next call was refused.
 - Still open: Edge's password-page titles and a real High-integrity process (`levels` phase).
 
-## Live session 2026-11-22 (notebook, Mateo present): stopped after step 1
+## Live session 2026-11-22 (notebook, the user present): stopped after step 1
 
 - Done: `/mcp` reconnect showed all 15 tools (4 `allow`, 11 `ask`); `list_windows` worked.
 - `launch_app` notepad (step 1 of the run) returned a window restored from Notepad's previous
-  session, showing an old file. The run stopped; with Mateo's OK both copies of the image were
-  deleted. Fix in 71e5118 (spec rule + code + tests, lesson in `memory.md`). Mateo set Notepad to
+  session, showing an old file. The run stopped; with the user's OK both copies of the image were
+  deleted. Fix in 71e5118 (spec rule + code + tests, lesson in `memory.md`). The user set Notepad to
   start a new session.
-- Takeover latched STOPPED 10 s later: Mateo moved the mouse (not a false positive). He deleted
+- Takeover latched STOPPED 10 s later: the user moved the mouse (not a false positive). They deleted
   the file, but the server also latches in memory: a `/mcp` reconnect is still needed.
 - The fix has not run live yet.
 
-## Next live session (needs Mateo present): START HERE
+## Next live session (needs the user present): START HERE
 
-0. Before anything: Mateo switches out of auto mode (live runs never run in it), then `/mcp`
+0. Before anything: the user switches out of auto mode (live runs never run in it), then `/mcp`
    reconnect (clears the in-memory STOPPED latch and loads 71e5118). Confirm no
    `~/.desktop-hands/STOPPED` file.
 1. Measure the Notepad blank check first, read-only: with an empty Notepad open, `ui_tree` on it.
@@ -71,18 +71,18 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
    `no_capture=True` for Edge). Can run at the end of the session instead.
 3. First supervised tool calls, keyboard-only approvals: `launch_app` Notepad → `type`
    "Córdoba" → `key ctrl+a` → `key ctrl+c` → `read_clipboard`. Then `ui_tree` on Notepad and a
-   `click_element`. Kill hotkey once mid-`type`, then Mateo deletes STOPPED.
+   `click_element`. Kill hotkey once mid-`type`, then the user deletes STOPPED.
    Measure `click_element`'s centre check on Edge and Notepad buttons (read-only part first):
    on VS Code it accepted 5 of 10 visible buttons; the rest fall back to a screenshot `click`.
    Check too that Edge's `ctrl+c` is recorded (the clipboard owner must be Edge's process).
 4. Task 11: does `ask` still prompt in auto mode (record the answer in `CLAUDE.md`); a mid-session
    "don't ask again" makes the next call refuse (the settings check).
 5. Before `/demo`: Edge can restore old tabs too. Check what Edge's startup setting opens
-   (Mateo reads it out, no screenshot), and propose an Edge rule to Mateo if a new window can
+   (the user reads it out, no screenshot), and propose an Edge rule to the user if a new window can
    show old pages. No Edge `launch_app` until then.
 6. Task 12: `/demo` 3 of 3 within 40 steps; `.mcp.json` expansion on the desktop PC.
 
-### Live session 2026-11-26 (desktop PC:Windows 10, 100% DPI, Medium integrity)
+### Live session 2026-11-26 (desktop PC: Windows 10, 100% DPI, Medium integrity)
 
 - PC setup: venv created, `init.py` OK; `/mcp` connected, so `.mcp.json`'s `${USERPROFILE}`
   expansion works on this machine (task 12's machine check).
@@ -90,14 +90,14 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
 - Step 3 partly: `launch_app` notepad passed the blank check on classic Notepad; `type`
   "Córdoba" (accent correct); `ctrl+a`, `ctrl+c`, `read_clipboard` worked. The clipboard read
   `"\r\nCórdoba"`: a stray Enter from approving via Alt+Tab. Fixed with the "Focus return" rule
-  in `docs/spec-safety.md` (Mateo's OK, 2026-11-26). Run paused at step 5 of 40.
+  in `docs/spec-safety.md` (the user's OK, 2026-11-26). Run paused at step 5 of 40.
 - Edge was on the second monitor: off-primary, so the server won't act on it there.
 - After `/mcp` reconnect (new code): focus return passed on every action (Enter only, no
   Alt+Tab); clipboard read exactly `Córdoba`; `click_element` on the editor passed; screenshot
   `click` at 100% DPI landed exactly and opened the Edit menu, which stayed open after focus
   returned. A takeover (mouse moved within 2 min of the last call) latched STOPPED once, as
   designed.
-- **Known limit (Mateo OK, 2026-11-26):** `click_element` on classic Notepad's menu items
+- **Known limit (approved 2026-11-26):** `click_element` on classic Notepad's menu items
   (Win32 menu bar) always refuses as stale, though nothing moved. Hypothesis, unverified: the
   MSAA proxy hands out a new runtime id per query, so re-resolving never matches. The spec's
   fallback (screenshot `click`) works. Not fixed: the demo runs on Edge. Verify with a
@@ -109,29 +109,28 @@ action tool exists yet (task 9), so nothing can act on the desktop. Unverified u
 
 **v1 DONE (2026-11-26, desktop PC).** Task 11 passed: `ask` prompts in auto mode; "don't ask
 again" adds an `allow` entry and the next call refuses, naming it. Task 12 passed: `/demo` in 5
-of 40 steps (Mateo: 1 run is enough), Edge set to open the new tab page, result typed into a
+of 40 steps (1 run was enough), Edge set to open the new tab page, result typed into a
 fresh Notepad. Ctrl+Shift+F12 latched STOPPED (`hotkey`) with Handy running. Takeover now
 arms only while an action acts. The action log no longer saves screenshots (2026-11-26).
 STOPPED now resets by deleting the file, no reconnect; a hook keeps Claude off it. Verified
-live 2026-11-26: the hook blocked a probe, Mateo's `!` command passed it, Ctrl+Shift+F12 →
+live 2026-11-26: the hook blocked a probe, the user's `!` command passed it, Ctrl+Shift+F12 →
 refused → file deleted → `list_windows` and a `key` worked with no reconnect; the log held
 only `.json`.
 **Notebook to-do:** delete the old PNGs in `%USERPROFILE%\.desktop-hands\logs\` there.
 
 Earlier finish plan (kept for history):
-**Resume here (short finish, Mateo 2026-11-26: keep it fast).** Step 3 is done. Kill hotkey
+**Resume here (short finish, 2026-11-26).** Step 3 is done. Kill hotkey
 moved to **Ctrl+Shift+F12** so Handy can keep running. Remaining, in one sitting:
 1. Task 11 (auto mode `ask` + "don't ask again" refusal).
 2. Task 12: Edge on the primary monitor, its startup setting checked, then `/demo`.
 3. Last: press Ctrl+Shift+F12 once with Handy running; pass = STOPPED with reason `hotkey`.
 Step 2 (`live_check_task8.py levels`) is optional.
 
-Machine names (Mateo, 2026-11-22): the notebook and the desktop PC are the two machines.
-Earlier entries that say "PC" mean the notebook.
+Machine names: "PC" in the 2026-11-21/22 entries means the notebook; "desktop PC" is the other machine.
 
 ## Proposed spec additions (task 9; already in code, refusals only)
 
-**2026-11-22:** Mateo approved all 22 rules and they are now in `docs/spec-safety.md`. Rules 3
+**2026-11-22:** the user approved all 22 rules and they are now in `docs/spec-safety.md`. Rules 3
 and 10 are the explicit exception under "Kill switches fail closed"; the rest are under
 "Action-tool rules", with 2 merged into 9. History:
 

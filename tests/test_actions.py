@@ -403,7 +403,7 @@ def clip_rig(tmp_path, text="copied text"):
 
 
 def test_read_clipboard_needs_an_own_copy(rig):
-    rig.api.clip_text = "something Mateo copied"
+    rig.api.clip_text = "something the user copied"
     with pytest.raises(Refused, match=re.escape(REFUSE_NO_COPY)):
         rig.actions.read_clipboard(NOTEPAD, "clipboard")
 
@@ -419,7 +419,7 @@ def test_copy_then_read(tmp_path):
 def test_clipboard_changed_since_the_copy_is_refused(tmp_path):
     rig = clip_rig(tmp_path)
     rig.actions.key(NOTEPAD, "selection", "ctrl+x")
-    rig.api.clip_seq += 1  # Mateo (or another app) copies something else
+    rig.api.clip_seq += 1  # the user (or another app) copies something else
     with pytest.raises(Refused, match=re.escape(REFUSE_CLIP_CHANGED)):
         rig.actions.read_clipboard(NOTEPAD, "clipboard")
 
@@ -792,7 +792,7 @@ def test_resolve_app_uses_absolute_paths_only(tmp_path):
     assert resolve_app("cmd.exe", env) is None  # not on the allowlist
 
 
-# --- focus return (Mateo, 2026-11-26) --------------------------------------------------------
+# --- focus return (2026-11-26) --------------------------------------------------------
 # Live run 2026-11-26: after an action the target stayed in front, so approving the next prompt
 # took Alt+Tab + Enter, and that Enter landed in Notepad as a stray newline.
 
@@ -885,7 +885,7 @@ def test_launch_app_gives_focus_back(tmp_path):
     assert result["window"]["id"] == EDGE and rig.api.foreground() == CODE
 
 
-# --- takeover armed only while acting (Mateo, 2026-11-26) ------------------------------------
+# --- takeover armed only while acting (2026-11-26) ------------------------------------
 
 def test_acting_is_set_only_during_the_action(rig):
     seen = []

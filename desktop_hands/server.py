@@ -96,7 +96,7 @@ def build_server(api, guards: Guards, shots: ScreenshotStore, denylist: Denylist
     return server
 
 
-ACTION_NOTE = (" Action: asks Mateo first, counts 1 step. target_window: an id from list_windows. "
+ACTION_NOTE = (" Action: asks the user first, counts 1 step. target_window: an id from list_windows. "
                "target: what you are acting on, e.g. \"Edge address bar\". Returns ok, step, "
                "steps_left, note, screenshot_id and a small image (omitted under NO-CAPTURE).")
 POINT_NOTE = (" x, y: pixels in the image of screenshot_id (stale after any action; every "
@@ -221,7 +221,7 @@ def startup_integrity_check(api) -> None:
 
 
 def make_kill_switches(api, stop: StopFlag, acting: threading.Event) -> KillSwitches:
-    """Takeover is armed only while an action is acting (Mateo, 2026-11-26), not for the whole run."""
+    """Takeover is armed only while an action is acting (2026-11-26), not for the whole run."""
     return KillSwitches(Hotkey(api.hotkey_api(), stop),
                         Takeover(api.cursor_pos, stop, acting.is_set), stop)
 

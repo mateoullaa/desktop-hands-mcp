@@ -1,7 +1,7 @@
 """Action log: one JSON file per action call. Never a screenshot.
 
 Contract: docs/spec-safety.md, "Action log". Lives at ~/.desktop-hands/logs/<date>/, outside the
-repo and OneDrive. Screenshots are never written to disk (Mateo, 2026-11-26): an app can show
+repo and OneDrive. Screenshots are never written to disk (2026-11-26): an app can show
 private data on screen (Edge's address bar shows the clipboard), and the post-action image
 would keep it. Entries hold no window titles. A failed write is logged to stderr and never
 fails the action: the input has already been sent, and the log is an audit trail, not a

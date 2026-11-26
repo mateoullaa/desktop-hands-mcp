@@ -188,7 +188,7 @@ class Sender:
     """Sends events one at a time, asking `interrupted()` (the kill switches) before each.
 
     `expect_move(x, y)` (killswitch.Takeover.expect) is told every cursor move before it is sent,
-    so takeover detection never mistakes our own moves for Mateo's. No default on purpose.
+    so takeover detection never mistakes our own moves for the user's. No default on purpose.
     """
 
     def __init__(self, user32, *, interrupted: Callable[[], bool],
@@ -212,7 +212,7 @@ class Sender:
              ) -> None:
         """Any failure (kill switch, blocked SendInput, lost focus) first releases every key and
         button this Sender still holds down, so a stop mid-combo or mid-drag never leaves Ctrl
-        or the mouse button stuck for Mateo. `still_focused`, when given, is checked before
+        or the mouse button stuck for the user. `still_focused`, when given, is checked before
         every event too."""
         try:
             for ev in events:
@@ -239,7 +239,7 @@ class Sender:
 
         If a mouse button is held (a drag or a click cut short), Esc goes first: it cancels a
         drag in progress, so the button-up can't drop the dragged thing into whatever window
-        is under the cursor now (Mateo may have moved it onto a terminal)."""
+        is under the cursor now (the user may have moved it onto a terminal)."""
         held, self._held = list(self._held.values()), {}
         if any(ev.type == INPUT_MOUSE for ev in held):
             held = held + vk_press(VK["esc"])[::-1]  # sent reversed: esc down, esc up, then rest
